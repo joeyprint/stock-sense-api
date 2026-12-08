@@ -4,6 +4,8 @@ Goal: get US stock data into our own system first; dashboard, signals and the in
 Order: Backend B0–B6, then Frontend F0–F5 (FE can start once B2 is done).
 Sizes: S = 0.5–1 day, M = 2–3 days, L = 4–5 days.
 
+Market data: Alpaca SIP feed only (all US exchanges, matches Nasdaq), at least 15 minutes old: the free plan's limit. No IEX. While the market is open, prices are 15 minutes late and responses set `meta.delayed: true`; once it closes the data is complete.
+
 Data flow: Alpaca + Finnhub → Go service (sync, cache, rate limit) → PostgreSQL → REST /api/v1 → Next.js PWA.
 
 ## Backend
@@ -13,19 +15,85 @@ Data flow: Alpaca + Finnhub → Go service (sync, cache, rate limit) → Postgre
 | B0 | Project setup: Go module, Postgres (Neon/Supabase free), goose migrations, .env, docker compose, CI | S | `make dev` works and `GET /healthz` returns 200 |
 | B1 | Daily sync of all active US equities from Alpaca `/v2/assets?status=active&asset_class=us_equity` at 05:30 Bangkok; upsert into `symbols`; mark missing ones inactive (never delete); ETF flag comes from the Finnhub profile in B3 | M | ~10k symbols in the table; job is idempotent |
 | B2 | Search API with pg_trgm. Rank: exact ticker → ticker prefix → name prefix → similar name. Return `in_watchlist`. Limit 10 | S | "nv" returns NVDA first, under 100 ms |
-| B3 | Stock details: Finnhub `/stock/profile2` cached 7 days in `company_profiles`; Alpaca IEX snapshot for price; % change for 1D/1M/6M/1Y/YTD from `daily_bars`; market status from Alpaca clock | M | `GET /stocks/NVDA` returns everything in one call; serves last stored data with `delayed: true` if a provider is down |
-| B4 | Candles: backfill 2 years of daily bars on first view or watchlist add; update after US close; 1H/1D ranges use 1- or 5-minute IEX bars cached 60 s (not stored); 1M–YTD from `daily_bars`; times as UNIX seconds for Lightweight Charts | L | every range works, no duplicate or missing bars, stays within rate limits |
+| B3 | Stock details: Finnhub `/stock/profile2` cached 7 days in `company_profiles`; latest price from the newest SIP 1-minute bar at least 15 minutes old; % change for 1D/1M/6M/1Y/YTD from `daily_bars`; market status from Alpaca clock | M | `GET /stocks/NVDA` returns everything in one call; serves last stored data with `delayed: true` if a provider is down |
+| B4 | Candles: backfill 2 years of SIP daily bars on first view or watchlist add; update after US close; 1H/1D ranges use 1- or 5-minute SIP bars ending 15 minutes ago, cached 60 s (not stored); 1M–YTD from `daily_bars`; times as UNIX seconds for Lightweight Charts | L | every range works, no duplicate or missing bars, stays within rate limits |
 | B5 | Watchlist CRUD + reorder by symbol (adding twice is not an error); X-API-Key auth for now | S | add, remove, reorder persist across restarts |
-| B6 | `GET /quotes?symbols=` via Alpaca multi-snapshot + 1-month sparkline; token-bucket limiter per provider with 429 retry; structured logs; OpenAPI spec; deploy | M | 20-symbol watchlist loads in one call under 500 ms; OpenAPI ready for FE |
+| B6 | `GET /quotes?symbols=` via one multi-symbol SIP bars request (15 min delayed, follow `next_page_token`) + 1-month sparkline; token-bucket limiter per provider with 429 retry; structured logs; OpenAPI spec; deploy | M | 20-symbol watchlist loads in one call under 500 ms; OpenAPI ready for FE |
+
+## Backend progress
+
+Status: `todo` · `in progress` · `done`. Tick a box when its subtask is merged; a step is `done` when every box is ticked, including its "done when" check.
+Every step that adds a route also ends with: `openapi.yaml` updated, Bruno request in `StockSense/<feature>/`, OpenSpec change archived.
+
+### B0 Project setup · `in progress`
+- [x] Go module and layout: `cmd/api`, `cmd/worker`, `cmd/migrate`, `internal/*`
+- [x] Config from env, `.env.example`
+- [x] Postgres via docker compose (`DB_PORT` override) + goose migration for the 4 tables
+- [x] `/healthz`, X-API-Key middleware, `{data, meta}` / `{error}` envelope
+- [x] Makefile (`dev`, `test`, `lint`, `build`, `migrate`)
+- [x] README, OpenAPI spec + Swagger UI at `/docs`
+- [x] OpenSpec (`openspec/specs/system`) and Bruno collection (`StockSense/system`)
+- [x] Done when: `make dev` works and `GET /healthz` returns 200
+- [ ] CI: `.github/workflows/ci.yml` (content in `docs/TODO-setup-files.md`)
+
+### B1 Sync symbols · `todo`
+- [ ] Decide: keep or drop OTC symbols
+- [ ] OpenSpec proposal for the `symbols` feature
+- [ ] Alpaca client: `GET /v2/assets?status=active&asset_class=us_equity`
+- [ ] `sync-symbols` job: upsert into `symbols`, mark missing ones inactive (never delete)
+- [ ] `go run ./cmd/worker sync-symbols`
+- [ ] Tests with a fake Alpaca: rerun adds no duplicates, missing symbol becomes inactive
+- [ ] Done when: run against real Alpaca, about 13k symbols (14.5k with OTC) and rerun is idempotent
+- [ ] Daily 05:30 Bangkok schedule (needs the host decision)
+
+### B2 Search API · `todo`
+- [x] `pg_trgm` extension and trigram indexes on symbol and name (in migration 00001)
+- [ ] Ranking query: exact ticker → ticker prefix → name prefix → similar name
+- [ ] `in_watchlist` flag in each result
+- [ ] `GET /api/v1/search?q=&limit=`: limit 10, at least 1 character, 400 on bad input
+- [ ] Tests
+- [ ] Done when: "nv" returns NVDA first in under 100 ms
+
+### B3 Stock details · `todo`
+- [ ] Finnhub key and client: `/stock/profile2`
+- [ ] `company_profiles` cache for 7 days; set `symbols.type` to stock or etf
+- [ ] Latest price from the newest SIP 1-minute bar at least 15 minutes old
+- [ ] % change for 1D/1M/6M/1Y/YTD from `daily_bars` (needs B4 backfill)
+- [ ] Market status from the Alpaca clock; `meta.delayed` while the market is open
+- [ ] Serve stored data with `delayed: true` when a provider is down
+- [ ] `GET /api/v1/stocks/{symbol}` + tests
+- [ ] Done when: `GET /stocks/NVDA` returns everything in one call
+
+### B4 Candles · `todo`
+- [ ] SIP daily bars backfill (2 years) on first view or watchlist add
+- [ ] `update-daily-bars` job after US close
+- [ ] 1H/1D ranges: SIP 1- or 5-minute bars ending 15 minutes ago, cached 60 s, not stored
+- [ ] `GET /api/v1/stocks/{symbol}/candles?range=` with UNIX-second times + tests
+- [ ] Done when: every range works, no duplicate or missing bars, within rate limits
+
+### B5 Watchlist · `todo`
+- [x] `watchlist_items` table (in migration 00001)
+- [ ] `GET` / `POST` / `DELETE /api/v1/watchlist`, adding twice is not an error
+- [ ] `PATCH /api/v1/watchlist/order`
+- [ ] Tests
+- [ ] Done when: add, remove, reorder persist across restarts
+
+### B6 Quotes + ops · `todo`
+- [ ] `GET /api/v1/quotes?symbols=`: one multi-symbol SIP bars request, follow `next_page_token`, 1-month sparkline
+- [ ] Token-bucket limiter per provider with 429 retry
+- [x] Structured request logs (slog JSON)
+- [ ] OpenAPI covers every route
+- [ ] Deploy (needs the host decision)
+- [ ] Done when: 20-symbol watchlist loads in one call under 500 ms
 
 ## API
 
 | Method | Path | Returns | Cache |
 |---|---|---|---|
 | GET | /api/v1/search?q=nv&limit=10 | matches + in_watchlist | none (DB) |
-| GET | /api/v1/stocks/{symbol} | profile + latest price + % per range + market status | price 30 s, profile 7 d |
+| GET | /api/v1/stocks/{symbol} | profile + latest price + % per range + market status | price 60 s, profile 7 d |
 | GET | /api/v1/stocks/{symbol}/candles?range=1M | OHLCV bars | daily from DB, intraday 60 s |
-| GET | /api/v1/quotes?symbols=AAPL,MSFT | price + % today + sparkline | 30 s |
+| GET | /api/v1/quotes?symbols=AAPL,MSFT | price + % today + sparkline | 60 s |
 | GET | /api/v1/watchlist | items in order | none |
 | POST | /api/v1/watchlist | add `{symbol}` | – |
 | DELETE | /api/v1/watchlist/{symbol} | remove | – |
@@ -42,7 +110,7 @@ Envelope: `{ data, meta: { source, as_of, delayed } }`; errors `{ error: { code,
 | F2 | Search: mobile sheet, desktop navbar field, 250 ms debounce, recent searches, optimistic star | M |
 | F3 | Stock details: price header, Lightweight Charts candles + volume, ranges 1H–YTD, company info, star; Indicator button UI only | L |
 | F4 | Watchlist on Overview: sparkline, price, ▲▼ change, refresh every 60 s while market is open | M |
-| F5 | PWA manifest, Bangkok time, IEX source label, contrast and 48 px targets | S |
+| F5 | PWA manifest, Bangkok time, "SIP, 15 min delayed" label while the market is open, contrast and 48 px targets | S |
 
 ## Open decisions
 - Host for the Go service (Fly.io or Render suggested; check prices).

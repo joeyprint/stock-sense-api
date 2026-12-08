@@ -19,12 +19,14 @@ Full plan: docs/PLAN.md (source: the "แผน Phase 1 ข้อมูลหุ
 
 ## Rules
 - Standard library `net/http` routing (Go 1.22+ patterns). Add a dependency only when it does real work.
-- Add or change a route → update `internal/httpapi/openapi.yaml` in the same change (served at `/docs`).
+- Add or change a route → update `internal/httpapi/openapi.yaml` in the same change (served at `/docs`) and add/update its request in the Bruno collection `~/Documents/bruno/StockSense/<feature>/` (one folder per feature, same names as `openspec/specs/`).
+- Specs live in OpenSpec: `openspec/specs/<feature>/spec.md` is current behavior. Start each plan step with `/openspec-propose`, build with `/openspec-apply-change`, finish with `/openspec-archive-change`.
 - Every response uses the envelope in `internal/httpapi/respond.go`; set `meta.source`, `meta.as_of`, `meta.delayed`.
-- The frontend never calls Alpaca or Finnhub directly. All provider calls go through `internal/provider` with a rate limiter (Alpaca Basic 200/min, IEX feed only; Finnhub free about 60/min).
+- The frontend never calls Alpaca or Finnhub directly. All provider calls go through `internal/provider` with a rate limiter (Alpaca Basic 200/min, SIP feed only and at least 15 min old, never IEX; Finnhub free about 60/min).
 - New schema changes go in a new numbered goose file; never edit an applied migration.
 - Never commit `.env` or API keys.
 - Each plan step ends with its "done when" check from docs/PLAN.md passing, plus tests.
+- Keep progress current: tick subtasks and set the step status (`todo` / `in progress` / `done`) in docs/PLAN.md "Backend progress" and in the `PROG` object of the plan artifact (slug 042cbdba-dacc-4551-a6e2-2cba8523bc5c).
 
 ## Status
 - B0 done: skeleton, config, Postgres + migration for symbols, company_profiles, daily_bars, watchlist_items, /healthz, X-API-Key middleware, CI.

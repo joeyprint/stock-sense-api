@@ -1,0 +1,45 @@
+schema: spec-driven
+
+context: |
+  Write all artifacts in English.
+  Single-user US stock app (StockSense). Go backend; the Next.js frontend is a separate repo and never calls providers directly.
+  Market data: Alpaca SIP feed only, at least 15 minutes old (free plan limit). Never IEX.
+  Rate limits: Alpaca Basic 200 requests/min, Finnhub free about 60/min.
+  Specs are organized by feature (system, symbols, search, stocks, candles, quotes, watchlist), one capability per feature.
+  docs/PLAN.md holds the step order (B0-B6, F0-F5) and each step's "done when" check.
+
+rules:
+  tasks:
+    - End with updating internal/httpapi/openapi.yaml and the Bruno collection (~/Documents/bruno/StockSense/<feature>/) for any new or changed route
+    - End with the step's "done when" check from docs/PLAN.md, plus tests
+
+# Project context (optional)
+# Add only constraints that should guide OpenSpec artifacts and workflows.
+# Include constraints an agent cannot infer by reading the code.
+# Keep general project documentation and discoverable codebase facts out.
+# Example:
+#   context: |
+#     Designs and tasks must cover Windows, macOS, and Linux
+#     Write all artifacts in Spanish
+
+# Per-artifact rules (optional)
+# Add custom rules for specific artifacts.
+# Example:
+#   rules:
+#     proposal:
+#       - Keep proposals under 500 words
+#       - Always state what is out of scope
+#     tasks:
+#       - Break tasks into chunks of max 2 hours
+
+# Per-operation guidance (optional)
+# Add advisory guidance for how apply and archive work should be conducted.
+# This is separate from artifact rules above.
+# Example:
+#   operations:
+#     apply:
+#       guidance:
+#         - Keep test summaries concise
+#     archive:
+#       guidance:
+#         - Summarize the archive outcome before finishing

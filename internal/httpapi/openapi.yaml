@@ -67,7 +67,7 @@ components:
       properties:
         source: { type: string, description: "Data provider, e.g. alpaca or finnhub", example: alpaca }
         as_of: { type: string, format: date-time }
-        delayed: { type: boolean, description: "true when serving stored data because a provider is down" }
+        delayed: { type: boolean, description: "true when data is not live: SIP prices are 15 min late while the market is open, or stored data is served because a provider is down" }
     StatusEnvelope:
       type: object
       properties:
