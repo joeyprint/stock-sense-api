@@ -5,6 +5,7 @@ context: |
   Single-user US stock app (StockSense). Go backend; the Next.js frontend is a separate repo and never calls providers directly.
   Market data: Alpaca SIP feed only, at least 15 minutes old (free plan limit). Never IEX.
   Rate limits: Alpaca Basic 200 requests/min, Finnhub free about 60/min.
+  Database: goose migrations; queries written as SQL in internal/store/queries and generated with sqlc (pgx/v5). No ORM for now.
   Specs are organized by feature (system, symbols, search, stocks, candles, quotes, watchlist), one capability per feature.
   docs/PLAN.md holds the step order (B0-B6, F0-F5) and each step's "done when" check.
 

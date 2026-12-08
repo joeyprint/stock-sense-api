@@ -35,6 +35,7 @@ Inside a single transaction:
    `INSERT INTO symbols (symbol, name, exchange, tradable, fractionable, active, updated_at) SELECT ..., true, now() FROM unnest($1::text[], $2::text[], $3::text[], $4::bool[], $5::bool[]) ON CONFLICT (symbol) DO UPDATE SET name, exchange, tradable, fractionable = excluded..., active = true, updated_at = now()`. `type` is not in the column list, so it is never touched.
 3. `UPDATE symbols SET active = false, updated_at = now() WHERE active AND symbol <> ALL($1)`.
 - Alternative: row-by-row upserts (13k round trips, slow) or `COPY` into a temp table (more code). `unnest` sends ~13k rows in one round trip with the installed pgx.
+- Update (8 Dec 2026): the three statements live in `internal/store/queries/symbols.sql` and are called through sqlc-generated functions (`CountActiveSymbols`, `UpsertSymbols`, `DeactivateMissingSymbols`); sqlc chosen over hand-written pgx calls, GORM may be revisited later.
 
 ### 4. Worker dispatch
 `cmd/worker` loads config, opens the store, builds a JSON `slog` logger (same as `cmd/api`), and runs the job named in `os.Args[1]` from a small `map[string]func(...)`. Unknown or missing job → usage and exit 2. Missing Alpaca keys → error before any request.

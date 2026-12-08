@@ -13,7 +13,7 @@ Data flow: Alpaca + Finnhub → Go service (sync, cache, rate limit) → Postgre
 | Step | What | Size | Done when |
 |---|---|---|---|
 | B0 | Project setup: Go module, Postgres (Neon/Supabase free), goose migrations, .env, docker compose, CI | S | `make dev` works and `GET /healthz` returns 200 |
-| B1 | Daily sync of all active US equities from Alpaca `/v2/assets?status=active&asset_class=us_equity` at 05:30 Bangkok; upsert into `symbols`; mark missing ones inactive (never delete); ETF flag comes from the Finnhub profile in B3 | M | ~10k symbols in the table; job is idempotent |
+| B1 | Daily sync of all active US equities from Alpaca `/v2/assets?status=active&asset_class=us_equity` at 05:30 Bangkok; upsert into `symbols`; mark missing ones inactive (never delete); ETF flag comes from the Finnhub profile in B3; OTC excluded (no SIP prices) | M | ~13k active symbols (OTC excluded); rerun is idempotent |
 | B2 | Search API with pg_trgm. Rank: exact ticker → ticker prefix → name prefix → similar name. Return `in_watchlist`. Limit 10 | S | "nv" returns NVDA first, under 100 ms |
 | B3 | Stock details: Finnhub `/stock/profile2` cached 7 days in `company_profiles`; latest price from the newest SIP 1-minute bar at least 15 minutes old; % change for 1D/1M/6M/1Y/YTD from `daily_bars`; market status from Alpaca clock | M | `GET /stocks/NVDA` returns everything in one call; serves last stored data with `delayed: true` if a provider is down |
 | B4 | Candles: backfill 2 years of SIP daily bars on first view or watchlist add; update after US close; 1H/1D ranges use 1- or 5-minute SIP bars ending 15 minutes ago, cached 60 s (not stored); 1M–YTD from `daily_bars`; times as UNIX seconds for Lightweight Charts | L | every range works, no duplicate or missing bars, stays within rate limits |
@@ -40,11 +40,11 @@ Every step that adds a route also ends with: `openapi.yaml` updated, Bruno reque
 ### B1 Sync symbols · `in progress`
 - [x] Decide: drop OTC symbols (no SIP prices for them)
 - [x] OpenSpec proposal for the `symbols` feature (`openspec/changes/sync-symbols`)
-- [ ] Alpaca client: `GET /v2/assets?status=active&asset_class=us_equity`
-- [ ] `sync-symbols` job: upsert into `symbols`, mark missing ones inactive (never delete)
-- [ ] `go run ./cmd/worker sync-symbols`
-- [ ] Tests with a fake Alpaca: rerun adds no duplicates, missing symbol becomes inactive
-- [ ] Done when: run against real Alpaca, about 13k symbols (14.5k with OTC) and rerun is idempotent
+- [x] Alpaca client: `GET /v2/assets?status=active&asset_class=us_equity`
+- [x] `sync-symbols` job: upsert into `symbols`, mark missing ones inactive (never delete), refuse a short list
+- [x] `go run ./cmd/worker sync-symbols`
+- [x] Tests with a fake Alpaca: rerun adds no duplicates, missing symbol becomes inactive
+- [x] Done when: real run gave 13,263 active symbols (1,213 OTC skipped) and a rerun changed nothing (8 Dec 2026)
 - [ ] Daily 05:30 Bangkok schedule (needs the host decision)
 
 ### B2 Search API · `todo`
