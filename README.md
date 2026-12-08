@@ -46,6 +46,7 @@ If `API_KEY` is set, click **Authorize** and enter the key before trying request
 | `make db-up` / `make db-down`        | start / stop Postgres                                            |
 | `make migrate` / `make migrate-down` | apply / roll back migrations                                     |
 | `go run ./cmd/migrate status`        | show which migrations have run                                   |
+| `make generate`                      | regenerate Go code after editing `internal/store/queries/*.sql` (sqlc) |
 | `make build`                         | build `bin/api`, `bin/worker`, `bin/migrate`                     |
 | `go run ./cmd/worker <job>`          | run a job (`sync-symbols`, `update-daily-bars` arrive in B1, B4) |
 
@@ -102,7 +103,8 @@ To reset your local database: `docker compose down -v && make dev` (`-v` deletes
 ## Run tests
 
 ```sh
-make test   # go test ./...
+make test       # unit tests only, fast, no Docker needed
+make test-all   # starts Postgres, then unit + database tests (DB tests use a throwaway schema)
 make lint   # go vet + gofmt
 ```
 
@@ -114,6 +116,7 @@ Contributions, issues and feature requests are welcome!<br />The current step an
 
 - **Never commit `.env` or API keys.** Share keys through a password manager, never in chat.
 - New env variable → add it to `.env.example` (empty value) and tell the team.
+- Database queries → write SQL in `internal/store/queries/<feature>.sql` and run `make generate` ([sqlc](https://sqlc.dev)); commit the generated `.sql.go` files. Don't hand-edit them.
 - Schema change → **a new goose file with the next number** in `internal/store/migrations`. Never edit a migration that has already run. If two people pick the same number, whoever merges second renumbers theirs before merging.
 - New or changed route → update `internal/httpapi/openapi.yaml` and the Bruno collection (`StockSense/<feature>/` in [bruno-workspace](https://github.com/joeyprint/bruno-workspace)) in the same PR.
 - Specs use [OpenSpec](https://github.com/Fission-AI/OpenSpec) (`npm i -g @fission-ai/openspec`): `openspec/specs/<feature>/spec.md` describes current behavior; each plan step goes through `/openspec-propose` → `/openspec-apply-change` → `/openspec-archive-change`.

@@ -8,12 +8,12 @@ Full plan: docs/PLAN.md (source: the "แผน Phase 1 ข้อมูลหุ
 ## Commands
 - `cp .env.example .env` then fill keys
 - `make dev` starts Postgres (docker compose), runs migrations, serves on :8080
-- `make test`, `make lint`, `make build`
+- `make test` (unit, no DB), `make test-all` (unit + DB tests, starts Postgres), `make lint`, `make build`
 - `go run ./cmd/migrate [up|down|status]`
 
 ## Layout
 - `cmd/api` HTTP server, `cmd/worker` scheduled jobs, `cmd/migrate` goose runner
-- `internal/config` env settings · `internal/store` pgx pool + embedded migrations in `internal/store/migrations`
+- `internal/config` env settings · `internal/store` pgx pool + embedded migrations in `internal/store/migrations` · `internal/store/queries` SQL + sqlc-generated Go (`make generate`)
 - `internal/httpapi` routes, middleware, `{data}` / `{error}` envelope
 - `internal/provider` Alpaca + Finnhub clients (to build) · `internal/job` jobs (to build)
 
@@ -24,6 +24,7 @@ Full plan: docs/PLAN.md (source: the "แผน Phase 1 ข้อมูลหุ
 - Specs live in OpenSpec: `openspec/specs/<feature>/spec.md` is current behavior. Start each plan step with `/openspec-propose`, build with `/openspec-apply-change`, finish with `/openspec-archive-change`.
 - Every response uses the envelope in `internal/httpapi/respond.go`: `{data}` / `{error}`. JSON keys are camelCase. Data from Alpaca or Finnhub carries `source: {provider, asOfTime, delayed}` inside `data`; data from our own DB has no `source`.
 - The frontend never calls Alpaca or Finnhub directly. All provider calls go through `internal/provider` with a rate limiter (Alpaca Basic 200/min, SIP feed only and at least 15 min old, never IEX; Finnhub free about 60/min).
+- Database access goes through sqlc: SQL in `internal/store/queries/<feature>.sql`, then `make generate`. Never edit the generated `*.sql.go`, `db.go`, `models.go`. Raw SQL in Go only for tests.
 - New schema changes go in a new numbered goose file; never edit an applied migration.
 - Never commit `.env` or API keys.
 - Each plan step ends with its "done when" check from docs/PLAN.md passing, plus tests.
