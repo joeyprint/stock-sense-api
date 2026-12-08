@@ -37,15 +37,15 @@ Every step that adds a route also ends with: `openapi.yaml` updated, Bruno reque
 - [x] Done when: `make dev` works and `GET /healthz` returns 200
 - [x] CI: `.github/workflows/ci.yml` (vet, gofmt, tests with Postgres, build)
 
-### B1 Sync symbols · `in progress`
+### B1 Sync symbols · `done`
 - [x] Decide: drop OTC symbols (no SIP prices for them)
-- [x] OpenSpec proposal for the `symbols` feature (`openspec/changes/sync-symbols`)
+- [x] OpenSpec spec `openspec/specs/symbols` (change archived 8 Dec 2026)
 - [x] Alpaca client: `GET /v2/assets?status=active&asset_class=us_equity`
 - [x] `sync-symbols` job: upsert into `symbols`, mark missing ones inactive (never delete), refuse a short list
 - [x] `go run ./cmd/worker sync-symbols`
 - [x] Tests with a fake Alpaca: rerun adds no duplicates, missing symbol becomes inactive
 - [x] Done when: real run gave 13,263 active symbols (1,213 OTC skipped) and a rerun changed nothing (8 Dec 2026)
-- [ ] Daily 05:30 Bangkok schedule (needs the host decision)
+- Moved to B6: daily 05:30 Bangkok schedule (needs the host decision)
 
 ### B2 Search API · `todo`
 - [x] `pg_trgm` extension and trigram indexes on symbol and name (in migration 00001)
@@ -85,6 +85,7 @@ Every step that adds a route also ends with: `openapi.yaml` updated, Bruno reque
 - [x] Structured request logs (slog JSON)
 - [ ] OpenAPI covers every route
 - [ ] Deploy (needs the host decision)
+- [ ] Schedule `sync-symbols` daily at 05:30 Bangkok (moved from B1)
 - [ ] Done when: 20-symbol watchlist loads in one call under 500 ms
 
 ## API
