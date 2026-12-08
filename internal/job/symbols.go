@@ -6,8 +6,8 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"stock-view-api/internal/provider"
-	"stock-view-api/internal/store/queries"
+	"stock-sense-api/internal/provider"
+	"stock-sense-api/internal/store/queries"
 )
 
 // AssetSource is what SyncSymbols needs from Alpaca; tests pass a fake.

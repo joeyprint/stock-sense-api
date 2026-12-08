@@ -1,6 +1,6 @@
 openapi: 3.0.3
 info:
-  title: stock-view-api
+  title: stock-sense-api
   version: 0.1.0
   description: |
     Backend for StockSense. Every success response is `{ data }`, every error is `{ error: { code, message } }`. JSON keys are camelCase.

@@ -6,8 +6,8 @@ import (
 	"log"
 	"os"
 
-	"stock-view-api/internal/config"
-	"stock-view-api/internal/store"
+	"stock-sense-api/internal/config"
+	"stock-sense-api/internal/store"
 )
 
 func main() {

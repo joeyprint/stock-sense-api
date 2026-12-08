@@ -1,4 +1,4 @@
-module stock-view-api
+module stock-sense-api
 
 go 1.26.0
 

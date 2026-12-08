@@ -11,9 +11,9 @@ import (
 	"syscall"
 	"time"
 
-	"stock-view-api/internal/config"
-	"stock-view-api/internal/httpapi"
-	"stock-view-api/internal/store"
+	"stock-sense-api/internal/config"
+	"stock-sense-api/internal/httpapi"
+	"stock-sense-api/internal/store"
 )
 
 func main() {

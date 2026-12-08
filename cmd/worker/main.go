@@ -12,10 +12,10 @@ import (
 	"strings"
 	"syscall"
 
-	"stock-view-api/internal/config"
-	"stock-view-api/internal/job"
-	"stock-view-api/internal/provider"
-	"stock-view-api/internal/store"
+	"stock-sense-api/internal/config"
+	"stock-sense-api/internal/job"
+	"stock-sense-api/internal/provider"
+	"stock-sense-api/internal/store"
 )
 
 var jobs = map[string]func(ctx context.Context, cfg config.Config, db *store.Store, log *slog.Logger) error{

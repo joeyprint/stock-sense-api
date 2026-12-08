@@ -1,4 +1,4 @@
-# stock-view-api
+# stock-sense-api
 
 Go backend for StockSense, a single-user app for US stocks: search, stock details with charts, watchlist.
 Later phases add portfolio/DCA, signals, AI chat and an indicator helper on top of this data.

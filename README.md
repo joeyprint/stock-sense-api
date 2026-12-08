@@ -1,4 +1,4 @@
-<h1 align="center">Welcome to stock-view-api 👋</h1>
+<h1 align="center">Welcome to stock-sense-api 👋</h1>
 <p>
   <img alt="Version" src="https://img.shields.io/badge/version-0.1.0-blue.svg?cacheSeconds=2592000" />
   <img src="https://img.shields.io/badge/go-%3E%3D1.26-blue.svg" />
@@ -24,7 +24,7 @@ Swagger UI, available once the API is running locally.
 ## Install
 
 ```sh
-git clone <repo-url> && cd stock-view-api
+git clone https://github.com/joeyprint/stock-sense-api.git && cd stock-sense-api
 cp .env.example .env   # then fill in ALPACA_KEY_ID, ALPACA_SECRET_KEY, FINNHUB_API_KEY
 go mod download
 ```

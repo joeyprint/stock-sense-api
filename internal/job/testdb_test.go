@@ -12,7 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/pressly/goose/v3"
 
-	"stock-view-api/internal/store"
+	"stock-sense-api/internal/store"
 )
 
 // testPool migrates a fresh schema and drops it after the test, so tests never

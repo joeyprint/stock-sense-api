@@ -8,7 +8,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"stock-view-api/internal/provider"
+	"stock-sense-api/internal/provider"
 )
 
 type fakeSource struct {
