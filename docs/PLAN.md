@@ -26,7 +26,7 @@ Status: `todo` · `in progress` · `done`. Tick a box when its subtask is merged
 **Before building any endpoint, its request and response (params, body, example JSON, status and error codes) go to Joey for review; code starts only after approval.**
 Every step that adds a route also ends with: `openapi.yaml` updated, Bruno request in `StockSense/<feature>/`, OpenSpec change archived.
 
-### B0 Project setup · `in progress`
+### B0 Project setup · `done`
 - [x] Go module and layout: `cmd/api`, `cmd/worker`, `cmd/migrate`, `internal/*`
 - [x] Config from env, `.env.example`
 - [x] Postgres via docker compose (`DB_PORT` override) + goose migration for the 4 tables
@@ -35,7 +35,7 @@ Every step that adds a route also ends with: `openapi.yaml` updated, Bruno reque
 - [x] README, OpenAPI spec + Swagger UI at `/docs`
 - [x] OpenSpec (`openspec/specs/system`) and Bruno collection (`StockSense/system`)
 - [x] Done when: `make dev` works and `GET /healthz` returns 200
-- [ ] CI: `.github/workflows/ci.yml` (content in `docs/TODO-setup-files.md`)
+- [x] CI: `.github/workflows/ci.yml` (vet, gofmt, tests with Postgres, build)
 
 ### B1 Sync symbols · `in progress`
 - [x] Decide: drop OTC symbols (no SIP prices for them)

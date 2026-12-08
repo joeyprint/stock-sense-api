@@ -1,0 +1,29 @@
+name: ci
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: admin
+          POSTGRES_PASSWORD: St0ckVi3w
+          POSTGRES_DB: stockview
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U admin -d stockview"
+          --health-interval 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://admin:St0ckVi3w@localhost:5432/stockview?sslmode=disable
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: go vet ./...
+      - run: test -z "$(gofmt -l .)"
+      - run: go test ./...
+      - run: go build ./...

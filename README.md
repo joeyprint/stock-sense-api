@@ -106,7 +106,7 @@ make test   # go test ./...
 make lint   # go vet + gofmt
 ```
 
-CI runs `go vet`, `gofmt`, `go test` and `go build` on every push and pull request.
+CI runs `go vet`, `gofmt`, all tests (with a Postgres service, like `make test-all`) and `go build` on every push and pull request.
 
 ## 🤝 Contributing
 

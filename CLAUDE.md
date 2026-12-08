@@ -31,5 +31,4 @@ Full plan: docs/PLAN.md (source: the "แผน Phase 1 ข้อมูลหุ
 
 ## Status
 - B0 done: skeleton, config, Postgres + migration for symbols, company_profiles, daily_bars, watchlist_items, /healthz, X-API-Key middleware, CI.
-- Missing: `.github/workflows/ci.yml` could not be written remotely. Its content is in docs/TODO-setup-files.md: create it, then delete that note.
 - Next: B1 sync symbols from Alpaca `/v2/assets`.
