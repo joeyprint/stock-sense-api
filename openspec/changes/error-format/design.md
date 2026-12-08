@@ -23,13 +23,14 @@
 ## Decisions
 
 ### 1. Request id middleware, outermost
-`withRequestID` wraps the mux outside `logRequests`. It takes the incoming `X-Request-Id` if it matches `^[A-Za-z0-9._-]{1,64}$`, otherwise `uuid.New().String()`, sets it on the response header, and stores it in the request context. `logRequests` adds `requestId` to its log line.
+`withRequestID` wraps the mux outside `logRequests`. It takes the incoming `X-Request-Id` if it matches `^[A-Za-z0-9._-]{1,64}$`, otherwise `uuid.New().String()`, and sets it on the response header. `logRequests` and `Error` read it back from that header, so no context value is needed. `logRequests` adds `requestId` to its log line.
 - Alternative: generate only, ignore the caller's id. Rejected: the frontend can then match its own logs to ours.
 - Validating the incoming value keeps log injection and huge headers out.
 
 ### 2. `Error` reads the id from the response header
 `Error(w, status, code, message)` keeps its signature and reads `w.Header().Get("X-Request-Id")`, which the middleware set before the handler ran. A second helper `InvalidParams(w, details)` writes the 400 with `details`.
 - Alternative: pass `r` into `Error` to read the context. Rejected: changes every call site for a value already on `w`.
+- Go 1.27 is the first release with the standard `uuid` package, so `go.mod` moves from `go 1.26` to `go 1.27` (README prerequisite too).
 - Codes live as exported constants (`CodeInvalidParameter`, ...) next to `Error`, so a typo is a compile error.
 
 ### 3. JSON 404 through catch-all patterns

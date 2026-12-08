@@ -49,7 +49,7 @@ Every step that adds a route also ends with: `openapi.yaml` updated, Bruno reque
 
 ### B2 Search API · `in progress`
 - [x] Request/response confirmed with the user (8 Dec 2026)
-- [ ] OpenSpec change `error-format`: UPPER_SNAKE_CASE codes, `details`, `X-Request-Id` on every response (proposal ready for review)
+- [x] OpenSpec change `error-format`: UPPER_SNAKE_CASE codes, `details`, `X-Request-Id` on every response
 - [x] `pg_trgm` extension and trigram indexes on symbol and name (in migration 00001)
 - [ ] `dollar_volume` column: 20-trading-day average of close × volume from SIP daily bars, refreshed after sync-symbols
 - [ ] Ranking query: exact ticker → ticker prefix → name prefix → similar name, then dollar volume
@@ -104,7 +104,7 @@ Every step that adds a route also ends with: `openapi.yaml` updated, Bruno reque
 | DELETE | /api/v1/watchlist/{symbol} | remove | – |
 | PATCH | /api/v1/watchlist/order | reorder `{symbols:[...]}` | – |
 
-Envelope: `{ data }`; errors `{ error: { code, message } }`. JSON keys are camelCase. Data from Alpaca or Finnhub carries `source: { provider, asOfTime, delayed }` inside `data`.
+Envelope: `{ data }`; errors `{ error: { code, message, details?, requestId, timestamp } }` with UPPER_SNAKE_CASE codes (`INVALID_PARAMETER`, `AUTH_INVALID_API_KEY`, `RESOURCE_NOT_FOUND`, `INTERNAL_ERROR`, `SERVICE_UNAVAILABLE`); `details` lists bad fields as `{ field, reason }`. Every response has `X-Request-Id`. JSON keys are camelCase. Data from Alpaca or Finnhub carries `source: { provider, asOfTime, delayed }` inside `data`.
 
 ## Frontend (after B2)
 

@@ -14,7 +14,7 @@ Swagger UI, available once the API is running locally.
 
 ## Prerequisites
 
-- Go >= 1.26 (`brew install go`)
+- Go >= 1.27 (`brew install go`)
 - Docker Desktop (runs Postgres 17 via `docker compose`)
 - `make`
 - Your own API keys (don't share keys: rate limits are per key, Alpaca Basic 200/min and Finnhub free about 60/min)

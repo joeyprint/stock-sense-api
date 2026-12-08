@@ -22,7 +22,7 @@ Full plan: docs/PLAN.md (source: the "แผน Phase 1 ข้อมูลหุ
 - Standard library `net/http` routing (Go 1.22+ patterns). Add a dependency only when it does real work.
 - Add or change a route → update `internal/httpapi/openapi.yaml` in the same change (served at `/docs`) and add/update its request in the Bruno collection `~/Documents/bruno/StockSense/<feature>/` (one folder per feature, same names as `openspec/specs/`).
 - Specs live in OpenSpec: `openspec/specs/<feature>/spec.md` is current behavior. Start each plan step with `/openspec-propose`, build with `/openspec-apply-change`, finish with `/openspec-archive-change`.
-- Every response uses the envelope in `internal/httpapi/respond.go`: `{data}` / `{error}`. JSON keys are camelCase. Data from Alpaca or Finnhub carries `source: {provider, asOfTime, delayed}` inside `data`; data from our own DB has no `source`.
+- Every response uses the envelope in `internal/httpapi/respond.go`: `{data}` / `{error}`. JSON keys are camelCase. Errors go through `Error` / `InvalidParams` with a `Code...` constant (UPPER_SNAKE_CASE); messages never carry SQL, stack traces or provider bodies. Data from Alpaca or Finnhub carries `source: {provider, asOfTime, delayed}` inside `data`; data from our own DB has no `source`.
 - The frontend never calls Alpaca or Finnhub directly. All provider calls go through `internal/provider` with a rate limiter (Alpaca Basic 200/min, SIP feed only and at least 15 min old, never IEX; Finnhub free about 60/min).
 - Database access goes through sqlc: SQL in `internal/store/queries/<feature>.sql`, then `make generate`. Never edit the generated `*.sql.go`, `db.go`, `models.go`. Raw SQL in Go only for tests.
 - New schema changes go in a new numbered goose file; never edit an applied migration.

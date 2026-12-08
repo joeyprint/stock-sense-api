@@ -3,7 +3,9 @@ info:
   title: stock-sense-api
   version: 0.1.0
   description: |
-    Backend for StockSense. Every success response is `{ data }`, every error is `{ error: { code, message } }`. JSON keys are camelCase.
+    Backend for StockSense. Every success response is `{ data }`, every error is `{ error: { code, message, details?, requestId, timestamp } }`. JSON keys are camelCase.
+    Error `code` is UPPER_SNAKE_CASE and stable; `details` appears only on `INVALID_PARAMETER` and lists every bad field.
+    Every response has an `X-Request-Id` header (yours if you send a safe one, otherwise a new UUID); the same id is in error bodies and in the server log.
     Data that comes from Alpaca or Finnhub carries `source: { provider, asOfTime, delayed }` inside `data`; `delayed` is true while SIP prices are 15 minutes late (market open) or when stored data is served because a provider is down.
     Routes under `/api/` need the `X-API-Key` header when the server has `API_KEY` set (always in prod).
 servers:
@@ -16,25 +18,29 @@ paths:
     get:
       summary: Health check (API + database)
       security: []
+      parameters:
+        - $ref: "#/components/parameters/RequestId"
       responses:
         "200":
           description: API and database are up
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/RequestId" }
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/StatusEnvelope"
         "503":
-          description: Database is not reachable
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
+          $ref: "#/components/responses/ServiceUnavailable"
   /api/v1/ping:
     get:
       summary: Check auth and routing
+      parameters:
+        - $ref: "#/components/parameters/RequestId"
       responses:
         "200":
           description: pong
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/RequestId" }
           content:
             application/json:
               schema:
@@ -46,19 +52,53 @@ paths:
                       pong: { type: string, example: ok }
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
 components:
   securitySchemes:
     ApiKey:
       type: apiKey
       in: header
       name: X-API-Key
+  parameters:
+    RequestId:
+      name: X-Request-Id
+      in: header
+      required: false
+      description: Optional id to trace this request; reused if it is 1-64 characters of A-Z a-z 0-9 - _ . otherwise replaced.
+      schema: { type: string, maxLength: 64, pattern: "^[A-Za-z0-9._-]{1,64}$", example: fe-1234 }
+  headers:
+    RequestId:
+      description: The request's id, also in error bodies and server logs.
+      schema: { type: string, example: 3f0c9a52-6b1d-4c8e-9a41-2f8e5c7d1b90 }
   responses:
     Unauthorized:
-      description: Missing or wrong X-API-Key
+      description: Missing or wrong X-API-Key (same code for both)
+      headers:
+        X-Request-Id: { $ref: "#/components/headers/RequestId" }
       content:
         application/json:
-          schema:
-            $ref: "#/components/schemas/Error"
+          schema: { $ref: "#/components/schemas/Error" }
+          example:
+            error: { code: AUTH_INVALID_API_KEY, message: missing or wrong X-API-Key, requestId: 3f0c9a52-6b1d-4c8e-9a41-2f8e5c7d1b90, timestamp: "2026-12-08T15:40:00Z" }
+    NotFound:
+      description: No route matches the method and path
+      headers:
+        X-Request-Id: { $ref: "#/components/headers/RequestId" }
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+          example:
+            error: { code: RESOURCE_NOT_FOUND, message: no route for GET /api/v1/nothing-here, requestId: 3f0c9a52-6b1d-4c8e-9a41-2f8e5c7d1b90, timestamp: "2026-12-08T15:40:00Z" }
+    ServiceUnavailable:
+      description: Database is not reachable
+      headers:
+        X-Request-Id: { $ref: "#/components/headers/RequestId" }
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+          example:
+            error: { code: SERVICE_UNAVAILABLE, message: database is not reachable, requestId: 3f0c9a52-6b1d-4c8e-9a41-2f8e5c7d1b90, timestamp: "2026-12-08T15:40:00Z" }
   schemas:
     StatusEnvelope:
       type: object
@@ -67,12 +107,26 @@ components:
           type: object
           properties:
             status: { type: string, example: ok }
+    FieldError:
+      type: object
+      required: [field, reason]
+      properties:
+        field: { type: string, description: Parameter name as the client sent it, example: query }
+        reason: { type: string, enum: [REQUIRED, TOO_LONG, NOT_A_NUMBER, OUT_OF_RANGE] }
     Error:
       type: object
       properties:
         error:
           type: object
-          required: [code, message]
+          required: [code, message, requestId, timestamp]
           properties:
-            code: { type: string, example: unauthorized }
-            message: { type: string }
+            code:
+              type: string
+              enum: [INVALID_PARAMETER, AUTH_INVALID_API_KEY, RESOURCE_NOT_FOUND, INTERNAL_ERROR, SERVICE_UNAVAILABLE]
+            message: { type: string, description: Human text; never contains internals }
+            details:
+              type: array
+              description: Only on INVALID_PARAMETER
+              items: { $ref: "#/components/schemas/FieldError" }
+            requestId: { type: string, description: Same as the X-Request-Id response header }
+            timestamp: { type: string, format: date-time, description: UTC, RFC 3339 }

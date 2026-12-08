@@ -3,6 +3,7 @@ package httpapi
 import (
 	"encoding/json"
 	"net/http"
+	"time"
 )
 
 // JSON keys are camelCase. Data from Alpaca or Finnhub carries its own
@@ -11,9 +12,35 @@ type envelope struct {
 	Data any `json:"data"`
 }
 
+// Error codes are UPPER_SNAKE_CASE and stable: clients branch on them.
+const (
+	CodeInvalidParameter   = "INVALID_PARAMETER"
+	CodeInvalidAPIKey      = "AUTH_INVALID_API_KEY"
+	CodeResourceNotFound   = "RESOURCE_NOT_FOUND"
+	CodeInternalError      = "INTERNAL_ERROR"
+	CodeServiceUnavailable = "SERVICE_UNAVAILABLE"
+)
+
+// Reasons for a FieldError.
+const (
+	ReasonRequired   = "REQUIRED"
+	ReasonTooLong    = "TOO_LONG"
+	ReasonNotANumber = "NOT_A_NUMBER"
+	ReasonOutOfRange = "OUT_OF_RANGE"
+)
+
+// FieldError names one bad request parameter, as the client sent it.
+type FieldError struct {
+	Field  string `json:"field"`
+	Reason string `json:"reason"`
+}
+
 type apiError struct {
-	Code    string `json:"code"`
-	Message string `json:"message"`
+	Code      string       `json:"code"`
+	Message   string       `json:"message"`
+	Details   []FieldError `json:"details,omitempty"`
+	RequestID string       `json:"requestId"`
+	Timestamp string       `json:"timestamp"`
 }
 
 func writeJSON(w http.ResponseWriter, status int, body any) {
@@ -27,7 +54,20 @@ func OK(w http.ResponseWriter, data any) {
 	writeJSON(w, http.StatusOK, envelope{Data: data})
 }
 
-// Error writes { error: { code, message } }.
+// Error writes { error: { code, message, requestId, timestamp } }. The message is
+// shown to clients: never put SQL, stack traces or provider bodies in it.
 func Error(w http.ResponseWriter, status int, code, message string) {
-	writeJSON(w, status, map[string]apiError{"error": {Code: code, Message: message}})
+	writeError(w, status, apiError{Code: code, Message: message})
+}
+
+// InvalidParams writes 400 INVALID_PARAMETER listing every bad field.
+func InvalidParams(w http.ResponseWriter, message string, details []FieldError) {
+	writeError(w, http.StatusBadRequest, apiError{Code: CodeInvalidParameter, Message: message, Details: details})
+}
+
+func writeError(w http.ResponseWriter, status int, body apiError) {
+	// withRequestID set the header before any handler ran.
+	body.RequestID = w.Header().Get(requestIDHeader)
+	body.Timestamp = time.Now().UTC().Format(time.RFC3339)
+	writeJSON(w, status, map[string]apiError{"error": body})
 }

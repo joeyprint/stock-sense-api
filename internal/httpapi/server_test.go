@@ -1,13 +1,18 @@
 package httpapi
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
+	"time"
+	"uuid"
 )
 
 type fakeDB struct{ err error }
@@ -18,49 +23,131 @@ func newTestServer(db Pinger, key string) http.Handler {
 	return New(db, key, slog.New(slog.NewTextHandler(io.Discard, nil))).Handler()
 }
 
-func TestHealthz(t *testing.T) {
-	testCases := []struct {
-		name string
-		db   fakeDB
-		want int
-	}{
-		{"db up", fakeDB{}, http.StatusOK},
-		{"db down", fakeDB{err: errors.New("down")}, http.StatusServiceUnavailable},
+func get(handler http.Handler, path string, headers map[string]string) *httptest.ResponseRecorder {
+	request := httptest.NewRequest(http.MethodGet, path, nil)
+	for name, value := range headers {
+		request.Header.Set(name, value)
 	}
-	for _, testCase := range testCases {
-		t.Run(testCase.name, func(t *testing.T) {
-			recorder := httptest.NewRecorder()
-			newTestServer(testCase.db, "").ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/healthz", nil))
-			if recorder.Code != testCase.want {
-				t.Fatalf("status = %d, want %d", recorder.Code, testCase.want)
-			}
-		})
+	recorder := httptest.NewRecorder()
+	handler.ServeHTTP(recorder, request)
+	return recorder
+}
+
+// assertError checks the whole error body: status, code, requestId matching the
+// header, a UTC timestamp, and no details key.
+func assertError(t *testing.T, recorder *httptest.ResponseRecorder, wantStatus int, wantCode string) {
+	t.Helper()
+	if recorder.Code != wantStatus {
+		t.Fatalf("status = %d, want %d", recorder.Code, wantStatus)
+	}
+	var body struct {
+		Error map[string]any `json:"error"`
+	}
+	if err := json.Unmarshal(recorder.Body.Bytes(), &body); err != nil {
+		t.Fatalf("body is not JSON: %s", recorder.Body)
+	}
+	if body.Error["code"] != wantCode || body.Error["message"] == "" {
+		t.Fatalf("error = %v, want code %s and a message", body.Error, wantCode)
+	}
+	requestID := recorder.Header().Get("X-Request-Id")
+	if requestID == "" || body.Error["requestId"] != requestID {
+		t.Fatalf("requestId = %v, header = %q", body.Error["requestId"], requestID)
+	}
+	timestamp, _ := body.Error["timestamp"].(string)
+	if parsed, err := time.Parse(time.RFC3339, timestamp); err != nil || !strings.HasSuffix(timestamp, "Z") || time.Since(parsed) > time.Minute {
+		t.Fatalf("timestamp = %q, want recent UTC RFC 3339", timestamp)
+	}
+	if _, hasDetails := body.Error["details"]; hasDetails {
+		t.Fatalf("details present on a non-parameter error: %v", body.Error)
+	}
+}
+
+func TestHealthz(t *testing.T) {
+	if recorder := get(newTestServer(fakeDB{}, ""), "/healthz", nil); recorder.Code != http.StatusOK || !strings.Contains(recorder.Body.String(), `"status":"ok"`) {
+		t.Fatalf("db up: %d %s", recorder.Code, recorder.Body)
+	}
+	recorder := get(newTestServer(fakeDB{err: errors.New("connection refused")}, ""), "/healthz", nil)
+	assertError(t, recorder, http.StatusServiceUnavailable, "SERVICE_UNAVAILABLE")
+	if strings.Contains(recorder.Body.String(), "connection refused") {
+		t.Fatal("database error leaked into the response")
 	}
 }
 
 func TestAPIKey(t *testing.T) {
 	handler := newTestServer(fakeDB{}, "secret")
-	recorder := httptest.NewRecorder()
-	handler.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/api/v1/ping", nil))
-	if recorder.Code != http.StatusUnauthorized {
-		t.Fatalf("no key: status = %d, want 401", recorder.Code)
-	}
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/ping", nil)
-	req.Header.Set("X-API-Key", "secret")
-	recorder = httptest.NewRecorder()
-	handler.ServeHTTP(recorder, req)
-	if recorder.Code != http.StatusOK {
+	assertError(t, get(handler, "/api/v1/ping", nil), http.StatusUnauthorized, "AUTH_INVALID_API_KEY")
+	assertError(t, get(handler, "/api/v1/ping", map[string]string{"X-API-Key": "wrong"}), http.StatusUnauthorized, "AUTH_INVALID_API_KEY")
+	if recorder := get(handler, "/api/v1/ping", map[string]string{"X-API-Key": "secret"}); recorder.Code != http.StatusOK {
 		t.Fatalf("with key: status = %d, want 200", recorder.Code)
+	}
+}
+
+func TestRequestID(t *testing.T) {
+	var logs bytes.Buffer
+	handler := New(fakeDB{}, "", slog.New(slog.NewJSONHandler(&logs, nil))).Handler()
+
+	testCases := []struct {
+		name     string
+		incoming string
+		wantSame bool
+	}{
+		{"generated when missing", "", false},
+		{"caller's id reused", "fe-1234", true},
+		{"too long replaced", strings.Repeat("a", 65), false},
+		{"unsafe characters replaced", "bad id\n", false},
+	}
+	for _, testCase := range testCases {
+		t.Run(testCase.name, func(t *testing.T) {
+			logs.Reset()
+			headers := map[string]string{}
+			if testCase.incoming != "" {
+				headers["X-Request-Id"] = testCase.incoming
+			}
+			requestID := get(handler, "/healthz", headers).Header().Get("X-Request-Id")
+			if testCase.wantSame {
+				if requestID != testCase.incoming {
+					t.Fatalf("X-Request-Id = %q, want %q", requestID, testCase.incoming)
+				}
+			} else if _, err := uuid.Parse(requestID); err != nil {
+				t.Fatalf("X-Request-Id = %q, want a new UUID", requestID)
+			}
+			if !strings.Contains(logs.String(), `"requestId":"`+requestID+`"`) {
+				t.Fatalf("log line lacks requestId %q: %s", requestID, logs.String())
+			}
+		})
+	}
+}
+
+func TestUnknownRoutes(t *testing.T) {
+	handler := newTestServer(fakeDB{}, "secret")
+	assertError(t, get(handler, "/nothing-here", nil), http.StatusNotFound, "RESOURCE_NOT_FOUND")
+	assertError(t, get(handler, "/api/v1/nothing-here", map[string]string{"X-API-Key": "secret"}), http.StatusNotFound, "RESOURCE_NOT_FOUND")
+	// Real routes still win over the catch-alls.
+	for _, path := range []string{"/healthz", "/docs", "/openapi.yaml", "/api/v1/ping"} {
+		if recorder := get(handler, path, map[string]string{"X-API-Key": "secret"}); recorder.Code != http.StatusOK || recorder.Body.Len() == 0 {
+			t.Fatalf("%s: status = %d, body %d bytes", path, recorder.Code, recorder.Body.Len())
+		}
 	}
 }
 
 func TestDocsArePublic(t *testing.T) {
 	handler := newTestServer(fakeDB{}, "secret")
 	for _, path := range []string{"/docs", "/openapi.yaml"} {
-		recorder := httptest.NewRecorder()
-		handler.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, path, nil))
-		if recorder.Code != http.StatusOK || recorder.Body.Len() == 0 {
+		if recorder := get(handler, path, nil); recorder.Code != http.StatusOK || recorder.Body.Len() == 0 {
 			t.Fatalf("%s: status = %d, body %d bytes", path, recorder.Code, recorder.Body.Len())
 		}
+	}
+}
+
+func TestInvalidParams(t *testing.T) {
+	recorder := httptest.NewRecorder()
+	recorder.Header().Set("X-Request-Id", "fe-1234")
+	InvalidParams(recorder, "invalid search parameters", []FieldError{
+		{Field: "query", Reason: ReasonRequired},
+		{Field: "pageSize", Reason: ReasonNotANumber},
+	})
+	want := `"details":[{"field":"query","reason":"REQUIRED"},{"field":"pageSize","reason":"NOT_A_NUMBER"}],"requestId":"fe-1234"`
+	if recorder.Code != http.StatusBadRequest || !strings.Contains(recorder.Body.String(), `"code":"INVALID_PARAMETER"`) || !strings.Contains(recorder.Body.String(), want) {
+		t.Fatalf("%d %s", recorder.Code, recorder.Body)
 	}
 }
