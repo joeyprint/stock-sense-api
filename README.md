@@ -48,7 +48,7 @@ If `API_KEY` is set, click **Authorize** and enter the key before trying request
 | `go run ./cmd/migrate status`        | show which migrations have run                                   |
 | `make generate`                      | regenerate Go code after editing `internal/store/queries/*.sql` (sqlc) |
 | `make build`                         | build `bin/api`, `bin/worker`, `bin/migrate`                     |
-| `go run ./cmd/worker <job>`          | run a job (`sync-symbols`, `update-daily-bars` arrive in B1, B4) |
+| `go run ./cmd/worker sync-symbols`   | sync active US stocks/ETFs from Alpaca into `symbols` (OTC excluded) |
 
 Without `make`, load `.env` yourself, since the code only reads environment variables:
 

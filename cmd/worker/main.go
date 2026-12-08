@@ -1,17 +1,67 @@
 // Command worker runs scheduled jobs: go run ./cmd/worker <job>
-// Jobs arrive in later steps: sync-symbols (B1), update-daily-bars (B4).
 package main
 
 import (
+	"context"
+	"errors"
 	"fmt"
+	"log/slog"
 	"os"
+	"os/signal"
+	"sort"
+	"strings"
+	"syscall"
+
+	"stock-view-api/internal/config"
+	"stock-view-api/internal/job"
+	"stock-view-api/internal/provider"
+	"stock-view-api/internal/store"
 )
 
+var jobs = map[string]func(ctx context.Context, cfg config.Config, db *store.Store, log *slog.Logger) error{
+	"sync-symbols": syncSymbols,
+}
+
 func main() {
-	if len(os.Args) < 2 {
-		fmt.Println("usage: worker <job>\njobs (coming soon): sync-symbols, update-daily-bars")
+	if len(os.Args) < 2 || jobs[os.Args[1]] == nil {
+		jobNames := make([]string, 0, len(jobs))
+		for jobName := range jobs {
+			jobNames = append(jobNames, jobName)
+		}
+		sort.Strings(jobNames)
+		fmt.Fprintf(os.Stderr, "usage: worker <job>\njobs: %s\n", strings.Join(jobNames, ", "))
 		os.Exit(2)
 	}
-	fmt.Fprintf(os.Stderr, "job %q is not implemented yet\n", os.Args[1])
-	os.Exit(1)
+	log := slog.New(slog.NewJSONHandler(os.Stdout, nil))
+	if err := run(os.Args[1], log); err != nil {
+		log.Error("job failed", "job", os.Args[1], "err", err)
+		os.Exit(1)
+	}
+}
+
+func run(jobName string, log *slog.Logger) error {
+	cfg, err := config.Load()
+	if err != nil {
+		return err
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	db, err := store.Open(ctx, cfg.DatabaseURL)
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	return jobs[jobName](ctx, cfg, db, log)
+}
+
+func syncSymbols(ctx context.Context, cfg config.Config, db *store.Store, log *slog.Logger) error {
+	if cfg.AlpacaKeyID == "" || cfg.AlpacaSecretKey == "" {
+		return errors.New("ALPACA_KEY_ID and ALPACA_SECRET_KEY are required")
+	}
+	result, err := job.SyncSymbols(ctx, db.Pool, provider.NewAlpaca(cfg.AlpacaTradeURL, cfg.AlpacaKeyID, cfg.AlpacaSecretKey))
+	if err != nil {
+		return err
+	}
+	log.Info("sync-symbols done", "upserted", result.Upserted, "skippedOtc", result.SkippedOTC, "deactivated", result.Deactivated)
+	return nil
 }
