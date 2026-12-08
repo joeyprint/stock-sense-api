@@ -1,0 +1,32 @@
+# stock-view-api
+
+Go backend for StockSense, a single-user app for US stocks: search, stock details with charts, watchlist.
+Later phases add portfolio/DCA, signals, AI chat and an indicator helper on top of this data.
+
+Full plan: docs/PLAN.md (source: the "แผน Phase 1 ข้อมูลหุ้น" artifact). Backend first, then the Next.js frontend in a separate repo.
+
+## Commands
+- `cp .env.example .env` then fill keys
+- `make dev` starts Postgres (docker compose), runs migrations, serves on :8080
+- `make test`, `make lint`, `make build`
+- `go run ./cmd/migrate [up|down|status]`
+
+## Layout
+- `cmd/api` HTTP server, `cmd/worker` scheduled jobs, `cmd/migrate` goose runner
+- `internal/config` env settings · `internal/store` pgx pool + embedded migrations in `internal/store/migrations`
+- `internal/httpapi` routes, middleware, `{data, meta}` / `{error}` envelope
+- `internal/provider` Alpaca + Finnhub clients (to build) · `internal/job` jobs (to build)
+
+## Rules
+- Standard library `net/http` routing (Go 1.22+ patterns). Add a dependency only when it does real work.
+- Add or change a route → update `internal/httpapi/openapi.yaml` in the same change (served at `/docs`).
+- Every response uses the envelope in `internal/httpapi/respond.go`; set `meta.source`, `meta.as_of`, `meta.delayed`.
+- The frontend never calls Alpaca or Finnhub directly. All provider calls go through `internal/provider` with a rate limiter (Alpaca Basic 200/min, IEX feed only; Finnhub free about 60/min).
+- New schema changes go in a new numbered goose file; never edit an applied migration.
+- Never commit `.env` or API keys.
+- Each plan step ends with its "done when" check from docs/PLAN.md passing, plus tests.
+
+## Status
+- B0 done: skeleton, config, Postgres + migration for symbols, company_profiles, daily_bars, watchlist_items, /healthz, X-API-Key middleware, CI.
+- Missing: `.github/workflows/ci.yml` could not be written remotely. Its content is in docs/TODO-setup-files.md: create it, then delete that note.
+- Next: B1 sync symbols from Alpaca `/v2/assets`.
