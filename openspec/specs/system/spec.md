@@ -14,25 +14,29 @@ The API SHALL expose `GET /healthz` without auth, reporting whether the API and 
 
 #### Scenario: Database down
 - **WHEN** a client calls `GET /healthz` and the database does not answer
-- **THEN** the API responds 503 with error code `db_unavailable`
+- **THEN** the API responds 503 with error code `SERVICE_UNAVAILABLE`
 
 ### Requirement: API key auth
 Every route under `/api/` SHALL require the `X-API-Key` header to match the configured key. With no key configured (local dev) the check is skipped. In prod (`APP_ENV=prod`) the API SHALL refuse to start without a key.
 
 #### Scenario: Missing or wrong key
 - **WHEN** a key is configured and a request to `/api/...` has no `X-API-Key` header or a wrong one
-- **THEN** the API responds 401 with error code `unauthorized`
+- **THEN** the API responds 401 with error code `AUTH_INVALID_API_KEY`, the same code for both cases
 
 #### Scenario: Correct key
 - **WHEN** a key is configured and a request to `/api/...` sends the matching `X-API-Key`
 - **THEN** the request reaches the route
 
 ### Requirement: Response envelope
-Every success response SHALL be `{ data }` and every error SHALL be `{ error: { code, message } }`, with camelCase JSON keys.
+Every success response SHALL be `{ data }` and every error SHALL be `{ error: { code, message, details?, requestId, timestamp } }`, with camelCase JSON keys. `code` SHALL be UPPER_SNAKE_CASE and stable for clients to branch on; `message` is human text; `timestamp` is UTC RFC 3339. Messages SHALL NOT expose internals such as SQL, stack traces or provider response bodies.
 
 #### Scenario: Error shape
 - **WHEN** any request fails
-- **THEN** the body is `{"error":{"code":"<machine code>","message":"<human text>"}}`
+- **THEN** the body is `{"error":{"code":"<UPPER_SNAKE_CASE>","message":"<human text>","requestId":"<same as X-Request-Id>","timestamp":"<UTC RFC 3339>"}}`
+
+#### Scenario: Internal failure
+- **WHEN** a route fails because of our own code or database
+- **THEN** the API responds 500 with code `INTERNAL_ERROR` and a generic message, and the cause appears only in the log
 
 ### Requirement: Provider data source
 Any part of `data` that comes from a third-party provider (Alpaca, Finnhub) SHALL carry `source: { provider, asOfTime, delayed }`; data read only from our own database has none. `delayed` SHALL be true whenever that data is not live.
@@ -51,3 +55,36 @@ The API SHALL serve its OpenAPI 3 spec at `GET /openapi.yaml` and Swagger UI at 
 #### Scenario: Docs reachable with a key configured
 - **WHEN** a key is configured and a client calls `GET /docs` or `GET /openapi.yaml` without a key
 - **THEN** the API responds 200
+
+### Requirement: Invalid parameters
+A request with a missing or malformed parameter SHALL get 400 with code `INVALID_PARAMETER` and a `details` array listing every bad field as `{ field, reason }`. `field` uses the parameter name as the client sent it; `reason` is one of `REQUIRED`, `TOO_LONG`, `NOT_A_NUMBER`, `OUT_OF_RANGE`.
+
+#### Scenario: Two bad fields
+- **WHEN** a client sends a request where `query` is missing and `pageSize` is `abc`
+- **THEN** the API responds 400 with code `INVALID_PARAMETER` and `details` `[{"field":"query","reason":"REQUIRED"},{"field":"pageSize","reason":"NOT_A_NUMBER"}]`
+
+#### Scenario: Errors without details
+- **WHEN** an error is not about request parameters
+- **THEN** the error body has no `details` key
+
+### Requirement: Request ID
+Every response SHALL carry an `X-Request-Id` header. When the request sends an `X-Request-Id` of 1 to 64 characters from `A-Z a-z 0-9 - _ .`, the API SHALL reuse it; otherwise it SHALL generate a new UUID. The same id SHALL appear as `requestId` in any error body and in the request's log line.
+
+#### Scenario: Generated id
+- **WHEN** a request has no `X-Request-Id` header
+- **THEN** the response has an `X-Request-Id` header holding a new UUID, and the request log line has the same `requestId`
+
+#### Scenario: Caller's id reused
+- **WHEN** a request sends `X-Request-Id: fe-1234`
+- **THEN** the response header is `X-Request-Id: fe-1234` and an error body, if any, has `"requestId":"fe-1234"`
+
+#### Scenario: Unsafe id replaced
+- **WHEN** a request sends an `X-Request-Id` longer than 64 characters or with other characters
+- **THEN** the API ignores it and generates a new UUID
+
+### Requirement: Unknown routes
+A request that matches no route SHALL get the JSON error 404 `RESOURCE_NOT_FOUND`, inside and outside `/api/`.
+
+#### Scenario: Unknown path
+- **WHEN** a client calls `GET /api/v1/nothing-here` with a valid key
+- **THEN** the API responds 404 with code `RESOURCE_NOT_FOUND` in the standard error body
