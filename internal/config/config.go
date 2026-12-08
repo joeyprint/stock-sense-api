@@ -24,34 +24,34 @@ type Config struct {
 }
 
 func Load() (Config, error) {
-	c := Config{
-		Env:             get("APP_ENV", "dev"),
-		Port:            get("PORT", "8080"),
+	loaded := Config{
+		Env:             getEnv("APP_ENV", "dev"),
+		Port:            getEnv("PORT", "8080"),
 		DatabaseURL:     os.Getenv("DATABASE_URL"),
 		APIKey:          os.Getenv("API_KEY"),
 		AlpacaKeyID:     os.Getenv("ALPACA_KEY_ID"),
 		AlpacaSecretKey: os.Getenv("ALPACA_SECRET_KEY"),
-		AlpacaDataURL:   get("ALPACA_DATA_URL", "https://data.alpaca.markets"),
-		AlpacaTradeURL:  get("ALPACA_TRADE_URL", "https://paper-api.alpaca.markets"),
+		AlpacaDataURL:   getEnv("ALPACA_DATA_URL", "https://data.alpaca.markets"),
+		AlpacaTradeURL:  getEnv("ALPACA_TRADE_URL", "https://paper-api.alpaca.markets"),
 		FinnhubAPIKey:   os.Getenv("FINNHUB_API_KEY"),
 		ShutdownTimeout: 10 * time.Second,
 	}
 	var missing []string
-	if c.DatabaseURL == "" {
+	if loaded.DatabaseURL == "" {
 		missing = append(missing, "DATABASE_URL")
 	}
-	if c.Env == "prod" && c.APIKey == "" {
+	if loaded.Env == "prod" && loaded.APIKey == "" {
 		missing = append(missing, "API_KEY")
 	}
 	if len(missing) > 0 {
-		return c, fmt.Errorf("missing env: %s", strings.Join(missing, ", "))
+		return loaded, fmt.Errorf("missing env: %s", strings.Join(missing, ", "))
 	}
-	return c, nil
+	return loaded, nil
 }
 
-func get(k, def string) string {
-	if v := os.Getenv(k); v != "" {
-		return v
+func getEnv(key, fallback string) string {
+	if value := os.Getenv(key); value != "" {
+		return value
 	}
-	return def
+	return fallback
 }

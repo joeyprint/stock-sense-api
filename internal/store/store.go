@@ -31,9 +31,9 @@ func Open(ctx context.Context, url string) (*Store, error) {
 	return &Store{Pool: pool}, nil
 }
 
-func (s *Store) Close() { s.Pool.Close() }
+func (store *Store) Close() { store.Pool.Close() }
 
-func (s *Store) Ping(ctx context.Context) error { return s.Pool.Ping(ctx) }
+func (store *Store) Ping(ctx context.Context) error { return store.Pool.Ping(ctx) }
 
 // Migrate runs goose with the embedded SQL files. cmd is "up", "down" or "status".
 func Migrate(ctx context.Context, url, cmd string) error {
@@ -41,11 +41,11 @@ func Migrate(ctx context.Context, url, cmd string) error {
 	if err != nil {
 		return err
 	}
-	db := stdlib.OpenDB(*cfg.ConnConfig)
-	defer func(db *sql.DB) { _ = db.Close() }(db)
+	sqlDB := stdlib.OpenDB(*cfg.ConnConfig)
+	defer func(sqlDB *sql.DB) { _ = sqlDB.Close() }(sqlDB)
 	goose.SetBaseFS(migrations)
 	if err := goose.SetDialect("postgres"); err != nil {
 		return err
 	}
-	return goose.RunContext(ctx, cmd, db, "migrations")
+	return goose.RunContext(ctx, cmd, sqlDB, "migrations")
 }

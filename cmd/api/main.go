@@ -38,19 +38,19 @@ func run(log *slog.Logger) error {
 	}
 	defer db.Close()
 
-	srv := &http.Server{
+	httpServer := &http.Server{
 		Addr:              ":" + cfg.Port,
 		Handler:           httpapi.New(db, cfg.APIKey, log).Handler(),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 	go func() {
 		<-ctx.Done()
-		shCtx, cancel := context.WithTimeout(context.Background(), cfg.ShutdownTimeout)
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), cfg.ShutdownTimeout)
 		defer cancel()
-		_ = srv.Shutdown(shCtx)
+		_ = httpServer.Shutdown(shutdownCtx)
 	}()
 	log.Info("api listening", "port", cfg.Port, "env", cfg.Env)
-	if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+	if err := httpServer.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		return err
 	}
 	return nil

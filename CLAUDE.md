@@ -18,6 +18,7 @@ Full plan: docs/PLAN.md (source: the "แผน Phase 1 ข้อมูลหุ
 - `internal/provider` Alpaca + Finnhub clients (to build) · `internal/job` jobs (to build)
 
 ## Rules
+- Name variables so a reader understands them without context (`asset`, `testCase`, `recorder`, not `a`, `c`, `rr`). Only `w`, `r`, `t`, `ctx`, `err` stay short (Go-wide convention). Same for SQL aliases.
 - Standard library `net/http` routing (Go 1.22+ patterns). Add a dependency only when it does real work.
 - Add or change a route → update `internal/httpapi/openapi.yaml` in the same change (served at `/docs`) and add/update its request in the Bruno collection `~/Documents/bruno/StockSense/<feature>/` (one folder per feature, same names as `openspec/specs/`).
 - Specs live in OpenSpec: `openspec/specs/<feature>/spec.md` is current behavior. Start each plan step with `/openspec-propose`, build with `/openspec-apply-change`, finish with `/openspec-archive-change`.
