@@ -4,7 +4,7 @@ Goal: get US stock data into our own system first; dashboard, signals and the in
 Order: Backend B0–B6, then Frontend F0–F5 (FE can start once B2 is done).
 Sizes: S = 0.5–1 day, M = 2–3 days, L = 4–5 days.
 
-Market data: Alpaca SIP feed only (all US exchanges, matches Nasdaq), at least 15 minutes old: the free plan's limit. No IEX. While the market is open, prices are 15 minutes late and responses set `meta.delayed: true`; once it closes the data is complete.
+Market data: Alpaca SIP feed only (all US exchanges, matches Nasdaq), at least 15 minutes old: the free plan's limit. No IEX. While the market is open, prices are 15 minutes late and provider data carries `source.delayed: true`; once it closes the data is complete.
 
 Data flow: Alpaca + Finnhub → Go service (sync, cache, rate limit) → PostgreSQL → REST /api/v1 → Next.js PWA.
 
@@ -23,22 +23,23 @@ Data flow: Alpaca + Finnhub → Go service (sync, cache, rate limit) → Postgre
 ## Backend progress
 
 Status: `todo` · `in progress` · `done`. Tick a box when its subtask is merged; a step is `done` when every box is ticked, including its "done when" check.
+**Before building any endpoint, its request and response (params, body, example JSON, status and error codes) go to Joey for review; code starts only after approval.**
 Every step that adds a route also ends with: `openapi.yaml` updated, Bruno request in `StockSense/<feature>/`, OpenSpec change archived.
 
 ### B0 Project setup · `in progress`
 - [x] Go module and layout: `cmd/api`, `cmd/worker`, `cmd/migrate`, `internal/*`
 - [x] Config from env, `.env.example`
 - [x] Postgres via docker compose (`DB_PORT` override) + goose migration for the 4 tables
-- [x] `/healthz`, X-API-Key middleware, `{data, meta}` / `{error}` envelope
+- [x] `/healthz`, X-API-Key middleware, `{data}` / `{error}` envelope
 - [x] Makefile (`dev`, `test`, `lint`, `build`, `migrate`)
 - [x] README, OpenAPI spec + Swagger UI at `/docs`
 - [x] OpenSpec (`openspec/specs/system`) and Bruno collection (`StockSense/system`)
 - [x] Done when: `make dev` works and `GET /healthz` returns 200
 - [ ] CI: `.github/workflows/ci.yml` (content in `docs/TODO-setup-files.md`)
 
-### B1 Sync symbols · `todo`
-- [ ] Decide: keep or drop OTC symbols
-- [ ] OpenSpec proposal for the `symbols` feature
+### B1 Sync symbols · `in progress`
+- [x] Decide: drop OTC symbols (no SIP prices for them)
+- [x] OpenSpec proposal for the `symbols` feature (`openspec/changes/sync-symbols`)
 - [ ] Alpaca client: `GET /v2/assets?status=active&asset_class=us_equity`
 - [ ] `sync-symbols` job: upsert into `symbols`, mark missing ones inactive (never delete)
 - [ ] `go run ./cmd/worker sync-symbols`
@@ -59,7 +60,7 @@ Every step that adds a route also ends with: `openapi.yaml` updated, Bruno reque
 - [ ] `company_profiles` cache for 7 days; set `symbols.type` to stock or etf
 - [ ] Latest price from the newest SIP 1-minute bar at least 15 minutes old
 - [ ] % change for 1D/1M/6M/1Y/YTD from `daily_bars` (needs B4 backfill)
-- [ ] Market status from the Alpaca clock; `meta.delayed` while the market is open
+- [ ] Market status from the Alpaca clock; `source.delayed` while the market is open
 - [ ] Serve stored data with `delayed: true` when a provider is down
 - [ ] `GET /api/v1/stocks/{symbol}` + tests
 - [ ] Done when: `GET /stocks/NVDA` returns everything in one call
@@ -99,7 +100,7 @@ Every step that adds a route also ends with: `openapi.yaml` updated, Bruno reque
 | DELETE | /api/v1/watchlist/{symbol} | remove | – |
 | PATCH | /api/v1/watchlist/order | reorder `{symbols:[...]}` | – |
 
-Envelope: `{ data, meta: { source, as_of, delayed } }`; errors `{ error: { code, message } }`.
+Envelope: `{ data }`; errors `{ error: { code, message } }`. JSON keys are camelCase. Data from Alpaca or Finnhub carries `source: { provider, asOfTime, delayed }` inside `data`.
 
 ## Frontend (after B2)
 

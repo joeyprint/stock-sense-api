@@ -3,7 +3,8 @@ info:
   title: stock-view-api
   version: 0.1.0
   description: |
-    Backend for StockSense. Every success response is `{ data, meta }`, every error is `{ error: { code, message } }`.
+    Backend for StockSense. Every success response is `{ data }`, every error is `{ error: { code, message } }`. JSON keys are camelCase.
+    Data that comes from Alpaca or Finnhub carries `source: { provider, asOfTime, delayed }` inside `data`; `delayed` is true while SIP prices are 15 minutes late (market open) or when stored data is served because a provider is down.
     Routes under `/api/` need the `X-API-Key` header when the server has `API_KEY` set (always in prod).
 servers:
   - url: http://localhost:8080
@@ -43,8 +44,6 @@ paths:
                     type: object
                     properties:
                       pong: { type: string, example: ok }
-                  meta:
-                    $ref: "#/components/schemas/Meta"
         "401":
           $ref: "#/components/responses/Unauthorized"
 components:
@@ -61,13 +60,6 @@ components:
           schema:
             $ref: "#/components/schemas/Error"
   schemas:
-    Meta:
-      type: object
-      required: [as_of, delayed]
-      properties:
-        source: { type: string, description: "Data provider, e.g. alpaca or finnhub", example: alpaca }
-        as_of: { type: string, format: date-time }
-        delayed: { type: boolean, description: "true when data is not live: SIP prices are 15 min late while the market is open, or stored data is served because a provider is down" }
     StatusEnvelope:
       type: object
       properties:
@@ -75,8 +67,6 @@ components:
           type: object
           properties:
             status: { type: string, example: ok }
-        meta:
-          $ref: "#/components/schemas/Meta"
     Error:
       type: object
       properties:

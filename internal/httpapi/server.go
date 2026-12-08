@@ -32,7 +32,7 @@ func (s *Server) Handler() http.Handler {
 
 	api := http.NewServeMux()
 	api.HandleFunc("GET /api/v1/ping", func(w http.ResponseWriter, r *http.Request) {
-		OK(w, map[string]string{"pong": "ok"}, &Meta{AsOf: time.Now().UTC()})
+		OK(w, map[string]string{"pong": "ok"})
 	})
 	// B2–B6 routes go here:
 	//   GET    /api/v1/search?q=&limit=
@@ -55,7 +55,7 @@ func (s *Server) healthz(w http.ResponseWriter, r *http.Request) {
 		Error(w, http.StatusServiceUnavailable, "db_unavailable", "database is not reachable")
 		return
 	}
-	OK(w, map[string]string{"status": "ok"}, &Meta{AsOf: time.Now().UTC()})
+	OK(w, map[string]string{"status": "ok"})
 }
 
 // requireKey checks X-API-Key. With no key configured (local dev) it lets requests through.

@@ -10,7 +10,7 @@ The API SHALL expose `GET /healthz` without auth, reporting whether the API and 
 
 #### Scenario: Database reachable
 - **WHEN** a client calls `GET /healthz` and the database answers within 2 seconds
-- **THEN** the API responds 200 with `{"data":{"status":"ok"},"meta":{...}}`
+- **THEN** the API responds 200 with `{"data":{"status":"ok"}}`
 
 #### Scenario: Database down
 - **WHEN** a client calls `GET /healthz` and the database does not answer
@@ -28,11 +28,22 @@ Every route under `/api/` SHALL require the `X-API-Key` header to match the conf
 - **THEN** the request reaches the route
 
 ### Requirement: Response envelope
-Every success response SHALL be `{ data, meta: { source, as_of, delayed } }` and every error SHALL be `{ error: { code, message } }`. `meta.delayed` SHALL be true whenever the data is not live: market prices come from the SIP feed at least 15 minutes old, so it is true while the US market is open, and also when stored data is served because a provider is down.
+Every success response SHALL be `{ data }` and every error SHALL be `{ error: { code, message } }`, with camelCase JSON keys.
 
 #### Scenario: Error shape
 - **WHEN** any request fails
 - **THEN** the body is `{"error":{"code":"<machine code>","message":"<human text>"}}`
+
+### Requirement: Provider data source
+Any part of `data` that comes from a third-party provider (Alpaca, Finnhub) SHALL carry `source: { provider, asOfTime, delayed }`; data read only from our own database has none. `delayed` SHALL be true whenever that data is not live.
+
+#### Scenario: Delayed SIP price
+- **WHEN** a response includes a price from Alpaca while the US market is open
+- **THEN** that part of `data` has `source` with `provider: "alpaca"`, the time of the price in `asOfTime`, and `delayed: true`
+
+#### Scenario: Provider down
+- **WHEN** Alpaca is unreachable and the API serves the last stored price
+- **THEN** its `source.delayed` is true and `asOfTime` is when that price was stored
 
 ### Requirement: API docs
 The API SHALL serve its OpenAPI 3 spec at `GET /openapi.yaml` and Swagger UI at `GET /docs`, both without auth, and the spec SHALL list every route.

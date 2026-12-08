@@ -10,6 +10,7 @@ context: |
 
 rules:
   tasks:
+    - For any new or changed route, the first task is confirming its request and response (params, body, example JSON, status and error codes) with the user before any code
     - End with updating internal/httpapi/openapi.yaml and the Bruno collection (~/Documents/bruno/StockSense/<feature>/) for any new or changed route
     - End with the step's "done when" check from docs/PLAN.md, plus tests
 

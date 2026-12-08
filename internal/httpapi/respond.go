@@ -3,19 +3,12 @@ package httpapi
 import (
 	"encoding/json"
 	"net/http"
-	"time"
 )
 
-// Meta says where data came from and how fresh it is, so the UI can show it.
-type Meta struct {
-	Source  string    `json:"source,omitempty"`
-	AsOf    time.Time `json:"as_of"`
-	Delayed bool      `json:"delayed"`
-}
-
+// JSON keys are camelCase. Data from Alpaca or Finnhub carries its own
+// source: { provider, asOfTime, delayed } inside data.
 type envelope struct {
-	Data any   `json:"data"`
-	Meta *Meta `json:"meta,omitempty"`
+	Data any `json:"data"`
 }
 
 type apiError struct {
@@ -29,9 +22,9 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 	_ = json.NewEncoder(w).Encode(v)
 }
 
-// OK writes { data, meta }.
-func OK(w http.ResponseWriter, data any, meta *Meta) {
-	writeJSON(w, http.StatusOK, envelope{Data: data, Meta: meta})
+// OK writes { data }.
+func OK(w http.ResponseWriter, data any) {
+	writeJSON(w, http.StatusOK, envelope{Data: data})
 }
 
 // Error writes { error: { code, message } }.
