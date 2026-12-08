@@ -2,15 +2,15 @@ services:
   db:
     image: postgres:17
     environment:
-      POSTGRES_USER: stock
-      POSTGRES_PASSWORD: stock
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: St0ckVi3w
       POSTGRES_DB: stockview
     ports:
-      - "${DB_PORT:-5432}:5432"
+      - "127.0.0.1:${DB_PORT:-5432}:5432"  # local machine only
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U stock -d stockview"]
+      test: ["CMD-SHELL", "pg_isready -U admin -d stockview"]
       interval: 5s
       retries: 10
 volumes:

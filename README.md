@@ -58,6 +58,25 @@ go run ./cmd/migrate up
 go run ./cmd/api
 ```
 
+### Local database
+
+Postgres runs in Docker (`make db-up`) and only listens on your own machine. Every teammate has their own copy with the same local-only login:
+
+| | |
+|---|---|
+| Connection URL | `postgres://admin:St0ckVi3w@localhost:5432/stockview` |
+| Host / Port | `localhost` / `5432` (or your `DB_PORT`) |
+| Database | `stockview` |
+| User / Password | `admin` / `St0ckVi3w` |
+
+- Terminal: `docker compose exec db psql -U admin -d stockview`
+- GUI (TablePlus, DBeaver, pgAdmin, DataGrip): paste the connection URL, or fill in the fields above.
+- Fill it with data: `go run ./cmd/worker sync-symbols` (about 13k symbols, a few seconds).
+
+These credentials are for local development only. Never reuse them for staging or prod.
+
+`password authentication failed for user "admin"` usually means you reached a different Postgres on that port (another project's container). Use the port from `DB_PORT` in your `.env`, e.g. `localhost:5433`.
+
 ### After every pull
 
 ```sh
