@@ -14,7 +14,7 @@ Data flow: Alpaca + Finnhub → Go service (sync, cache, rate limit) → Postgre
 |---|---|---|---|
 | B0 | Project setup: Go module, Postgres (Neon/Supabase free), goose migrations, .env, docker compose, CI | S | `make dev` works and `GET /healthz` returns 200 |
 | B1 | Daily sync of all active US equities from Alpaca `/v2/assets?status=active&asset_class=us_equity` at 05:30 Bangkok; upsert into `symbols`; mark missing ones inactive (never delete); ETF flag comes from the Finnhub profile in B3; OTC excluded (no SIP prices) | M | ~13k active symbols (OTC excluded); rerun is idempotent |
-| B2 | Search API with pg_trgm. Rank: exact ticker → ticker prefix → name prefix → similar name. Return `in_watchlist`. Limit 10 | S | "nv" returns NVDA first, under 100 ms |
+| B2 | Error format first (UPPER_SNAKE_CASE codes, `details`, `X-Request-Id`). Search API with pg_trgm. Rank: exact ticker → ticker prefix → name prefix → similar name, then by 20-day average dollar volume. Return `inWatchlist`. Paged with `page` / `pageSize` (default 10, max 50) | M | "nv" returns NVDA first, under 100 ms |
 | B3 | Stock details: Finnhub `/stock/profile2` cached 7 days in `company_profiles`; latest price from the newest SIP 1-minute bar at least 15 minutes old; % change for 1D/1M/6M/1Y/YTD from `daily_bars`; market status from Alpaca clock | M | `GET /stocks/NVDA` returns everything in one call; serves last stored data with `delayed: true` if a provider is down |
 | B4 | Candles: backfill 2 years of SIP daily bars on first view or watchlist add; update after US close; 1H/1D ranges use 1- or 5-minute SIP bars ending 15 minutes ago, cached 60 s (not stored); 1M–YTD from `daily_bars`; times as UNIX seconds for Lightweight Charts | L | every range works, no duplicate or missing bars, stays within rate limits |
 | B5 | Watchlist CRUD + reorder by symbol (adding twice is not an error); X-API-Key auth for now | S | add, remove, reorder persist across restarts |
@@ -47,11 +47,14 @@ Every step that adds a route also ends with: `openapi.yaml` updated, Bruno reque
 - [x] Done when: real run gave 13,263 active symbols (1,213 OTC skipped) and a rerun changed nothing (8 Dec 2026)
 - Moved to B6: daily 05:30 Bangkok schedule (needs the host decision)
 
-### B2 Search API · `todo`
+### B2 Search API · `in progress`
+- [x] Request/response confirmed with the user (8 Dec 2026)
+- [ ] OpenSpec change `error-format`: UPPER_SNAKE_CASE codes, `details`, `X-Request-Id` on every response (proposal ready for review)
 - [x] `pg_trgm` extension and trigram indexes on symbol and name (in migration 00001)
-- [ ] Ranking query: exact ticker → ticker prefix → name prefix → similar name
-- [ ] `in_watchlist` flag in each result
-- [ ] `GET /api/v1/search?q=&limit=`: limit 10, at least 1 character, 400 on bad input
+- [ ] `dollar_volume` column: 20-trading-day average of close × volume from SIP daily bars, refreshed after sync-symbols
+- [ ] Ranking query: exact ticker → ticker prefix → name prefix → similar name, then dollar volume
+- [ ] `inWatchlist` flag in each result
+- [ ] `GET /api/v1/search?query=&page=&pageSize=` returning `{ items, page, pageSize, total, totalPages }`; 400 `INVALID_PARAMETER` on bad input
 - [ ] Tests
 - [ ] Done when: "nv" returns NVDA first in under 100 ms
 
@@ -92,7 +95,7 @@ Every step that adds a route also ends with: `openapi.yaml` updated, Bruno reque
 
 | Method | Path | Returns | Cache |
 |---|---|---|---|
-| GET | /api/v1/search?q=nv&limit=10 | matches + in_watchlist | none (DB) |
+| GET | /api/v1/search?query=nv&page=1&pageSize=10 | `{ items, page, pageSize, total, totalPages }`, items carry `inWatchlist` | none (DB) |
 | GET | /api/v1/stocks/{symbol} | profile + latest price + % per range + market status | price 60 s, profile 7 d |
 | GET | /api/v1/stocks/{symbol}/candles?range=1M | OHLCV bars | daily from DB, intraday 60 s |
 | GET | /api/v1/quotes?symbols=AAPL,MSFT | price + % today + sparkline | 60 s |
