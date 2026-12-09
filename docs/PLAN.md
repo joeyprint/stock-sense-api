@@ -15,8 +15,8 @@ Data flow: Alpaca + Finnhub → Go service (sync, cache, rate limit) → Postgre
 | B0 | Project setup: Go module, Postgres (Neon/Supabase free), goose migrations, .env, docker compose, CI | S | `make dev` works and `GET /healthz` returns 200 |
 | B1 | Daily sync of all active US equities from Alpaca `/v2/assets?status=active&asset_class=us_equity` at 05:30 Bangkok; upsert into `symbols`; mark missing ones inactive (never delete); ETF flag comes from the Finnhub profile in B3; OTC excluded (no SIP prices) | M | ~13k active symbols (OTC excluded); rerun is idempotent |
 | B2 | Error format first (UPPER_SNAKE_CASE codes, `details`, `X-Request-Id`). Search API with pg_trgm. Rank: exact ticker → ticker prefix → name prefix → similar name, then by 20-day average dollar volume. Return `inWatchlist`. Paged with `page` / `pageSize` (default 10, max 50) | M | "nv" returns NVDA first, under 100 ms |
-| B3 | Stock details: Finnhub `/stock/profile2` cached 7 days in `company_profiles`; latest price from the newest SIP 1-minute bar at least 15 minutes old; % change for 1D/1M/6M/1Y/YTD from `daily_bars`; market status from Alpaca clock | M | `GET /stocks/NVDA` returns everything in one call; serves last stored data with `delayed: true` if a provider is down |
-| B4 | Candles: backfill 2 years of SIP daily bars on first view or watchlist add; update after US close; 1H/1D ranges use 1- or 5-minute SIP bars ending 15 minutes ago, cached 60 s (not stored); 1M–YTD from `daily_bars`; times as UNIX seconds for Lightweight Charts | L | every range works, no duplicate or missing bars, stays within rate limits |
+| B3 | Stock details: Finnhub `/stock/profile2` cached 7 days in `company_profiles`; latest price from the newest SIP 1-minute bar at least 15 minutes old (any session); 2 years of daily bars on first view; % change for 1D/1M/6M/1Y/YTD from `daily_bars`; market status from Alpaca clock | M | `GET /stocks/NVDA` returns everything in one call; serves last stored data with `delayed: true` if a provider is down |
+| B4 | Candles: backfill 2 years of SIP daily bars on watchlist add (first view is in B3); update after US close; 1H/1D ranges use 1- or 5-minute SIP bars ending 15 minutes ago, cached 60 s (not stored); 1M–YTD from `daily_bars`; times as UNIX seconds for Lightweight Charts | L | every range works, no duplicate or missing bars, stays within rate limits |
 | B5 | Watchlist CRUD + reorder by symbol (adding twice is not an error); X-API-Key auth for now | S | add, remove, reorder persist across restarts |
 | B6 | `GET /quotes?symbols=` via one multi-symbol SIP bars request (15 min delayed, follow `next_page_token`) + 1-month sparkline; token-bucket limiter per provider with 429 retry; structured logs; OpenAPI spec; deploy | M | 20-symbol watchlist loads in one call under 500 ms; OpenAPI ready for FE |
 
@@ -58,18 +58,19 @@ Every step that adds a route also ends with: `openapi.yaml` updated, Bruno reque
 - [x] Tests
 - [x] Done when: "nv" returns NVDA first in 21 ms at the API; "nvidea" finds NVDA (73 ms); "app" returns APP first (8 Dec 2026)
 
-### B3 Stock details · `todo`
-- [ ] Finnhub key and client: `/stock/profile2`
-- [ ] `company_profiles` cache for 7 days; set `symbols.type` to stock or etf
-- [ ] Latest price from the newest SIP 1-minute bar at least 15 minutes old
-- [ ] % change for 1D/1M/6M/1Y/YTD from `daily_bars` (needs B4 backfill)
-- [ ] Market status from the Alpaca clock; `source.delayed` while the market is open
+### B3 Stock details · `in progress`
+- [x] Request/response confirmed with the user (9 Dec 2026)
+- [ ] Finnhub client `/stock/profile2`; `company_profiles` cached 7 days (also remembers "no profile"); migration 00003
+- [ ] `symbols.type`: stock if Finnhub has a profile, etf if not and the name has ETF/ETN/Fund/Trust or an ETF issuer, else unknown
+- [ ] Latest price from the newest SIP 1-minute bar at least 15 minutes old, any session; Alpaca clock for market status
+- [ ] 2 years of SIP daily bars on first view, topped up on later views (moved from B4)
+- [ ] % change for 1D/1M/6M/1Y/YTD from `daily_bars`
 - [ ] Serve stored data with `delayed: true` when a provider is down
 - [ ] `GET /api/v1/stocks/{symbol}` + tests
-- [ ] Done when: `GET /stocks/NVDA` returns everything in one call
+- [ ] Done when: `GET /stocks/NVDA` returns everything in one call; SPY and TQQQ come back as etf
 
 ### B4 Candles · `todo`
-- [ ] SIP daily bars backfill (2 years) on first view or watchlist add
+- [ ] SIP daily bars backfill (2 years) on watchlist add (first view is done in B3)
 - [ ] `update-daily-bars` job after US close
 - [ ] 1H/1D ranges: SIP 1- or 5-minute bars ending 15 minutes ago, cached 60 s, not stored
 - [ ] `GET /api/v1/stocks/{symbol}/candles?range=` with UNIX-second times + tests
