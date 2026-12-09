@@ -18,6 +18,7 @@ type Config struct {
 	AlpacaSecretKey string
 	AlpacaDataURL   string
 	AlpacaTradeURL  string
+	FinnhubBaseURL  string
 	FinnhubAPIKey   string
 
 	ShutdownTimeout time.Duration
@@ -33,6 +34,7 @@ func Load() (Config, error) {
 		AlpacaSecretKey: os.Getenv("ALPACA_SECRET_KEY"),
 		AlpacaDataURL:   getEnv("ALPACA_DATA_URL", "https://data.alpaca.markets"),
 		AlpacaTradeURL:  getEnv("ALPACA_TRADE_URL", "https://paper-api.alpaca.markets"),
+		FinnhubBaseURL:  getEnv("FINNHUB_BASE_URL", "https://finnhub.io/api/v1"),
 		FinnhubAPIKey:   os.Getenv("FINNHUB_API_KEY"),
 		ShutdownTimeout: 10 * time.Second,
 	}

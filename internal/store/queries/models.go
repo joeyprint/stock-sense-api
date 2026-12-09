@@ -9,13 +9,15 @@ import (
 )
 
 type CompanyProfile struct {
-	Symbol    string
-	Sector    pgtype.Text
-	Industry  pgtype.Text
-	LogoUrl   pgtype.Text
-	MarketCap pgtype.Numeric
-	Website   pgtype.Text
-	FetchedAt pgtype.Timestamptz
+	Symbol       string
+	Industry     pgtype.Text
+	LogoUrl      pgtype.Text
+	MarketCap    pgtype.Int8
+	Website      pgtype.Text
+	FetchedAt    pgtype.Timestamptz
+	Name         pgtype.Text
+	IpoDate      pgtype.Date
+	ProfileFound bool
 }
 
 type DailyBar struct {

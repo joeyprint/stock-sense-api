@@ -8,9 +8,9 @@ One commit per numbered group, each shown for review before committing.
 
 ## 2. Company profile (commit 1)
 
-- [ ] 2.1 Add migration `00003_company_profiles_finnhub.sql` (Decision 1); verify `migrate up` / `down` / `up` round-trips and `make generate` picks up the columns
-- [ ] 2.2 Add `provider.Finnhub.CompanyProfile` and `FINNHUB_BASE_URL` default in config; verify an `httptest` test for a full profile, `{}` → not found, a 429 error, and the token sent as a header
-- [ ] 2.3 Add profile queries (get, upsert + set type in one transaction) and the type rule; verify DB tests: stored profile, not-found row, type `stock` / `etf` (word and issuer) / `unknown`, sync-symbols still leaves type alone
+- [x] 2.1 Add migration `00003_company_profiles_finnhub.sql` (Decision 1); verify `migrate up` / `down` / `up` round-trips and `make generate` picks up the columns
+- [x] 2.2 Add `provider.Finnhub.CompanyProfile` and `FINNHUB_BASE_URL` default in config; verify an `httptest` test for a full profile, `{}` → not found, a 429 error, and the token sent as a header
+- [x] 2.3 Add profile queries (get, upsert + set type in one transaction) and the type rule; verify DB tests: stored profile, not-found row, type `stock` / `etf` (word and issuer) / `unknown`, sync-symbols still leaves type alone
 
 ## 3. Prices and clock (commit 2)
 
