@@ -31,7 +31,7 @@ func (server *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", server.healthz)
 	mux.HandleFunc("GET /openapi.yaml", serveSpec)
-	mux.HandleFunc("GET /docs", serveDocs)
+	mux.HandleFunc("GET /swagger", serveDocs)
 	mux.HandleFunc("/", notFound)
 
 	api := http.NewServeMux()

@@ -32,7 +32,7 @@ Every step that adds a route also ends with: `openapi.yaml` updated, Bruno reque
 - [x] Postgres via docker compose (`DB_PORT` override) + goose migration for the 4 tables
 - [x] `/healthz`, X-API-Key middleware, `{data}` / `{error}` envelope
 - [x] Makefile (`dev`, `test`, `lint`, `build`, `migrate`)
-- [x] README, OpenAPI spec + Swagger UI at `/docs`
+- [x] README, OpenAPI spec + Swagger UI at `/swagger`
 - [x] OpenSpec (`openspec/specs/system`) and Bruno collection (`StockSense/system`)
 - [x] Done when: `make dev` works and `GET /healthz` returns 200
 - [x] CI: `.github/workflows/ci.yml` (vet, gofmt, tests with Postgres, build)

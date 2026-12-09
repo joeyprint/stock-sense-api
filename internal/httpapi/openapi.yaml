@@ -3,23 +3,20 @@ info:
   title: stock-sense-api
   version: 0.1.0
   description: |
-    Backend for StockSense. Every success response is `{ data }`, every error is `{ error: { code, message, details?, requestId, timestamp } }`. JSON keys are camelCase.
-    Error `code` is UPPER_SNAKE_CASE and stable; `details` appears only on `INVALID_PARAMETER` and lists every bad field.
-    Every response has an `X-Request-Id` header (yours if you send a safe one, otherwise a new UUID); the same id is in error bodies and in the server log.
-    Data that comes from Alpaca or Finnhub carries `source: { provider, asOfTime, delayed }` inside `data`; `delayed` is true while SIP prices are 15 minutes late (market open) or when stored data is served because a provider is down.
-    Routes under `/api/` need the `X-API-Key` header when the server has `API_KEY` set (always in prod).
-servers:
-  - url: http://localhost:8080
-    description: local (make dev)
+    StockSense backend: US stock search, details and watchlist. Success is `{ data }`, errors are `{ error }` (see the **Error** schema). Every response carries `X-Request-Id`.
 security:
   - ApiKey: []
+tags:
+  - name: system
+    description: Health check and auth check
+  - name: search
+    description: Find stocks and ETFs by ticker or company name
 paths:
   /healthz:
     get:
+      tags: [system]
       summary: Health check (API + database)
       security: []
-      parameters:
-        - $ref: "#/components/parameters/RequestId"
       responses:
         "200":
           description: API and database are up
@@ -33,9 +30,8 @@ paths:
           $ref: "#/components/responses/ServiceUnavailable"
   /api/v1/ping:
     get:
+      tags: [system]
       summary: Check auth and routing
-      parameters:
-        - $ref: "#/components/parameters/RequestId"
       responses:
         "200":
           description: pong
@@ -56,13 +52,13 @@ paths:
           $ref: "#/components/responses/NotFound"
   /api/v1/search:
     get:
+      tags: [search]
       summary: Search active stocks and ETFs by ticker or company name
       description: |
         Ranked by match type: exact ticker, ticker prefix, company name prefix, then similar name
         (typos; queries of 3+ characters). Within each, higher 20-day average dollar volume first,
         then ticker A-Z. `%` and `_` in the query are literal. Data comes from our database (no `source`).
       parameters:
-        - $ref: "#/components/parameters/RequestId"
         - name: query
           in: query
           required: true
@@ -119,13 +115,6 @@ components:
       type: apiKey
       in: header
       name: X-API-Key
-  parameters:
-    RequestId:
-      name: X-Request-Id
-      in: header
-      required: false
-      description: Optional id to trace this request; reused if it is 1-64 characters of A-Z a-z 0-9 - _ . otherwise replaced.
-      schema: { type: string, maxLength: 64, pattern: "^[A-Za-z0-9._-]{1,64}$", example: fe-1234 }
   headers:
     RequestId:
       description: The request's id, also in error bodies and server logs.

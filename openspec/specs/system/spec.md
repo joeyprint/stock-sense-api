@@ -50,10 +50,10 @@ Any part of `data` that comes from a third-party provider (Alpaca, Finnhub) SHAL
 - **THEN** its `source.delayed` is true and `asOfTime` is when that price was stored
 
 ### Requirement: API docs
-The API SHALL serve its OpenAPI 3 spec at `GET /openapi.yaml` and Swagger UI at `GET /docs`, both without auth, and the spec SHALL list every route.
+The API SHALL serve its OpenAPI 3 spec at `GET /openapi.yaml` and Swagger UI at `GET /swagger`, both without auth, and the spec SHALL list every route.
 
 #### Scenario: Docs reachable with a key configured
-- **WHEN** a key is configured and a client calls `GET /docs` or `GET /openapi.yaml` without a key
+- **WHEN** a key is configured and a client calls `GET /swagger` or `GET /openapi.yaml` without a key
 - **THEN** the API responds 200
 
 ### Requirement: Invalid parameters

@@ -123,7 +123,7 @@ func TestUnknownRoutes(t *testing.T) {
 	assertError(t, get(handler, "/nothing-here", nil), http.StatusNotFound, "RESOURCE_NOT_FOUND")
 	assertError(t, get(handler, "/api/v1/nothing-here", map[string]string{"X-API-Key": "secret"}), http.StatusNotFound, "RESOURCE_NOT_FOUND")
 	// Real routes still win over the catch-alls.
-	for _, path := range []string{"/healthz", "/docs", "/openapi.yaml", "/api/v1/ping"} {
+	for _, path := range []string{"/healthz", "/swagger", "/openapi.yaml", "/api/v1/ping"} {
 		if recorder := get(handler, path, map[string]string{"X-API-Key": "secret"}); recorder.Code != http.StatusOK || recorder.Body.Len() == 0 {
 			t.Fatalf("%s: status = %d, body %d bytes", path, recorder.Code, recorder.Body.Len())
 		}
@@ -132,7 +132,7 @@ func TestUnknownRoutes(t *testing.T) {
 
 func TestDocsArePublic(t *testing.T) {
 	handler := newTestServer(fakeDB{}, "secret")
-	for _, path := range []string{"/docs", "/openapi.yaml"} {
+	for _, path := range []string{"/swagger", "/openapi.yaml"} {
 		if recorder := get(handler, path, nil); recorder.Code != http.StatusOK || recorder.Body.Len() == 0 {
 			t.Fatalf("%s: status = %d, body %d bytes", path, recorder.Code, recorder.Body.Len())
 		}
