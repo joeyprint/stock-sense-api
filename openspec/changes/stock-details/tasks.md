@@ -14,8 +14,8 @@ One commit per numbered group, each shown for review before committing.
 
 ## 3. Prices and clock (commit 2)
 
-- [ ] 3.1 Add `Bar` open/high/low, `Alpaca.LatestMinuteBar(ctx, symbol, end)` and `Alpaca.Clock(ctx)`; verify `httptest` tests for the query sent (`1Min`, `sip`, `sort=desc`, `limit=1`, end 15 min old), no bars, and the clock fields
-- [ ] 3.2 Add daily-bar queries (newest date, insert ignoring duplicates, closes since a date) and the backfill/top-up step; verify DB tests: first view stores bars, second adds only missing days, no duplicates
+- [x] 3.1 Add `Bar` open/high/low, `Alpaca.LatestMinuteBar(ctx, symbol, end)` and `Alpaca.Clock(ctx)`; verify `httptest` tests for the query sent (`1Min`, `sip`, `sort=desc`, `limit=1`, end 15 min old), no bars, and the clock fields
+- [x] 3.2 Add daily-bar queries (newest date, insert ignoring duplicates, closes since a date) and the backfill/top-up step; verify DB tests: first view stores 2 years, a later call starts at the newest stored day and updates it, no duplicates, provider failure stores nothing
 
 ## 4. Stock details route (commit 3)
 

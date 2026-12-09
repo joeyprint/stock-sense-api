@@ -41,16 +41,21 @@ func (client *Alpaca) Assets(ctx context.Context) ([]Asset, error) {
 	return assets, nil
 }
 
-// Bar is one daily SIP bar; only the fields the app uses are decoded.
+// Bar is one SIP bar (daily or 1-minute).
 type Bar struct {
 	Time   time.Time `json:"t"`
+	Open   float64   `json:"o"`
+	High   float64   `json:"h"`
+	Low    float64   `json:"l"`
 	Close  float64   `json:"c"`
 	Volume float64   `json:"v"`
 }
 
-// DailyBars returns SIP daily bars per symbol between start and end (inclusive dates),
+// DailyBars returns SIP daily bars per symbol between start and end,
 // following next_page_token because the bar limit counts across all symbols.
-// Call it on a client built with the data API URL. Keep end at least 15 minutes old (free SIP plan).
+// A daily bar's close is the official regular-session close; its volume includes extended hours.
+// Call it on a client built with the data API URL. Keep end at least 15 minutes old (free SIP plan):
+// it is sent as a full time because an end date of today is refused with 403.
 // shortcut: no rate limiter, ~28 sequential requests per run; B6 adds the token bucket.
 func (client *Alpaca) DailyBars(ctx context.Context, symbols []string, start, end time.Time) (map[string][]Bar, error) {
 	barsBySymbol := map[string][]Bar{}
@@ -62,8 +67,8 @@ func (client *Alpaca) DailyBars(ctx context.Context, symbols []string, start, en
 			"feed":       {"sip"},
 			"adjustment": {"raw"},
 			"limit":      {"10000"},
-			"start":      {start.Format(time.DateOnly)},
-			"end":        {end.Format(time.DateOnly)},
+			"start":      {start.UTC().Format(time.RFC3339)},
+			"end":        {end.UTC().Format(time.RFC3339)},
 		}
 		if pageToken != "" {
 			params.Set("page_token", pageToken)
@@ -83,6 +88,48 @@ func (client *Alpaca) DailyBars(ctx context.Context, symbols []string, start, en
 		}
 		pageToken = *page.NextPageToken
 	}
+}
+
+// LatestMinuteBar returns the newest SIP 1-minute bar at or before end in any session
+// (pre-market, regular, after-hours, overnight), looking back 7 days to cover long weekends.
+// found is false when there is no bar in that window. Call it on the data API client
+// with end at least 15 minutes old.
+func (client *Alpaca) LatestMinuteBar(ctx context.Context, symbol string, end time.Time) (bar Bar, found bool, err error) {
+	params := url.Values{
+		"symbols":   {symbol},
+		"timeframe": {"1Min"},
+		"feed":      {"sip"},
+		"sort":      {"desc"},
+		"limit":     {"1"},
+		"start":     {end.AddDate(0, 0, -7).UTC().Format(time.RFC3339)},
+		"end":       {end.UTC().Format(time.RFC3339)},
+	}
+	var page struct {
+		Bars map[string][]Bar `json:"bars"`
+	}
+	if err := client.getJSON(ctx, "/v2/stocks/bars?"+params.Encode(), &page); err != nil {
+		return Bar{}, false, fmt.Errorf("alpaca latest bar: %w", err)
+	}
+	if bars := page.Bars[symbol]; len(bars) > 0 {
+		return bars[0], true, nil
+	}
+	return Bar{}, false, nil
+}
+
+// MarketClock is the US market state from Alpaca's clock.
+type MarketClock struct {
+	IsOpen    bool      `json:"is_open"`
+	NextOpen  time.Time `json:"next_open"`
+	NextClose time.Time `json:"next_close"`
+}
+
+// Clock returns the market clock. Call it on a client built with the trading API URL.
+func (client *Alpaca) Clock(ctx context.Context) (MarketClock, error) {
+	var clock MarketClock
+	if err := client.getJSON(ctx, "/v2/clock", &clock); err != nil {
+		return MarketClock{}, fmt.Errorf("alpaca clock: %w", err)
+	}
+	return clock, nil
 }
 
 func (client *Alpaca) getJSON(ctx context.Context, pathAndQuery string, target any) error {

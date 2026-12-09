@@ -69,11 +69,15 @@ When a profile is fetched, the symbol's type SHALL be set: `stock` when Finnhub 
 - **THEN** `6M` and `1Y` have `null` amount and percent, and `1D` and `1M` have numbers
 
 ### Requirement: Daily bars on first view
-The first details call for a symbol SHALL store 2 years of SIP daily bars in `daily_bars`; later calls SHALL add the days missing since the newest stored bar. Stored bars SHALL never be duplicated.
+The first details call for a symbol SHALL store 2 years of SIP daily bars in `daily_bars`; later calls, at most once a minute per symbol, SHALL fetch again from the newest stored date, so missing days are added and a bar still forming today gets its final values. Stored bars SHALL never be duplicated.
 
 #### Scenario: First view
 - **WHEN** `daily_bars` has no rows for NVDA and the client opens NVDA
 - **THEN** about 500 daily bars for NVDA are stored and `1Y` has a number
+
+#### Scenario: Today's bar is updated
+- **WHEN** today's bar was stored during the session and the client opens the symbol after the close
+- **THEN** that day still has one row, now with the final close and volume
 
 ### Requirement: Market status
 `market` SHALL be `{ isOpen, nextOpen, nextClose }` from the Alpaca clock, reused for up to 60 seconds.

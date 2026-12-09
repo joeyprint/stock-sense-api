@@ -59,7 +59,7 @@ func TestAlpacaDailyBars(t *testing.T) {
 	fakeAlpaca := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		query := r.URL.Query()
 		requests = append(requests, query.Get("page_token"))
-		want := map[string]string{"symbols": "AAPL,NVDA", "timeframe": "1Day", "feed": "sip", "adjustment": "raw", "limit": "10000", "start": "2026-11-03", "end": "2026-12-07"}
+		want := map[string]string{"symbols": "AAPL,NVDA", "timeframe": "1Day", "feed": "sip", "adjustment": "raw", "limit": "10000", "start": "2026-11-03T00:00:00Z", "end": "2026-12-07T00:00:00Z"}
 		for name, value := range want {
 			if query.Get(name) != value {
 				t.Errorf("%s = %q, want %q", name, query.Get(name), value)
@@ -95,5 +95,59 @@ func TestAlpacaDailyBars(t *testing.T) {
 	defer failing.Close()
 	if _, err := NewAlpaca(failing.URL, "id", "secret").DailyBars(context.Background(), []string{"AAPL"}, start, end); err == nil || !strings.Contains(err.Error(), "alpaca bars: status 403") {
 		t.Fatalf("err = %v, want alpaca bars: status 403", err)
+	}
+}
+
+func TestAlpacaLatestMinuteBar(t *testing.T) {
+	end := time.Date(2026, 12, 9, 2, 45, 0, 0, time.UTC)
+	testCases := []struct {
+		name      string
+		body      string
+		wantFound bool
+	}{
+		{"overnight bar", `{"bars":{"NVDA":[{"t":"2026-12-09T02:45:00Z","o":128.56,"h":128.81,"l":128.48,"c":128.81,"v":38656}]},"next_page_token":"x"}`, true},
+		{"no bars in 7 days", `{"bars":{},"next_page_token":null}`, false},
+	}
+	for _, testCase := range testCases {
+		t.Run(testCase.name, func(t *testing.T) {
+			fakeAlpaca := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				query := r.URL.Query()
+				want := map[string]string{"symbols": "NVDA", "timeframe": "1Min", "feed": "sip", "sort": "desc", "limit": "1",
+					"start": "2026-12-02T02:45:00Z", "end": "2026-12-09T02:45:00Z"}
+				for name, value := range want {
+					if query.Get(name) != value {
+						t.Errorf("%s = %q, want %q", name, query.Get(name), value)
+					}
+				}
+				_, _ = w.Write([]byte(testCase.body))
+			}))
+			defer fakeAlpaca.Close()
+
+			bar, found, err := NewAlpaca(fakeAlpaca.URL, "id", "secret").LatestMinuteBar(context.Background(), "NVDA", end)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if found != testCase.wantFound || (found && (bar.Close != 128.81 || !bar.Time.Equal(end))) {
+				t.Fatalf("bar = %+v, found = %v", bar, found)
+			}
+		})
+	}
+}
+
+func TestAlpacaClock(t *testing.T) {
+	fakeAlpaca := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/v2/clock" {
+			t.Errorf("unexpected request %s", r.URL)
+		}
+		_, _ = w.Write([]byte(`{"is_open":false,"next_close":"2026-12-09T16:00:00-05:00","next_open":"2026-12-09T09:30:00-05:00","timestamp":"2026-12-08T22:01:12.4-05:00"}`))
+	}))
+	defer fakeAlpaca.Close()
+
+	clock, err := NewAlpaca(fakeAlpaca.URL, "id", "secret").Clock(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if clock.IsOpen || !clock.NextOpen.Equal(time.Date(2026, 12, 9, 14, 30, 0, 0, time.UTC)) || !clock.NextClose.Equal(time.Date(2026, 12, 9, 21, 0, 0, 0, time.UTC)) {
+		t.Fatalf("clock = %+v", clock)
 	}
 }

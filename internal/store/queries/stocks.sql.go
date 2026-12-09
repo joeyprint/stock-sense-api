@@ -11,6 +11,40 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const dailyClosesSince = `-- name: DailyClosesSince :many
+SELECT date, close::float8 AS close FROM daily_bars WHERE symbol = $1 AND date >= $2 ORDER BY date
+`
+
+type DailyClosesSinceParams struct {
+	Symbol string
+	Since  pgtype.Date
+}
+
+type DailyClosesSinceRow struct {
+	Date  pgtype.Date
+	Close float64
+}
+
+func (q *Queries) DailyClosesSince(ctx context.Context, arg DailyClosesSinceParams) ([]DailyClosesSinceRow, error) {
+	rows, err := q.db.Query(ctx, dailyClosesSince, arg.Symbol, arg.Since)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []DailyClosesSinceRow
+	for rows.Next() {
+		var i DailyClosesSinceRow
+		if err := rows.Scan(&i.Date, &i.Close); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getCompanyProfile = `-- name: GetCompanyProfile :one
 SELECT symbol, industry, logo_url, market_cap, website, fetched_at, name, ipo_date, profile_found FROM company_profiles WHERE symbol = $1
 `
@@ -30,6 +64,17 @@ func (q *Queries) GetCompanyProfile(ctx context.Context, symbol string) (Company
 		&i.ProfileFound,
 	)
 	return i, err
+}
+
+const newestDailyBarDate = `-- name: NewestDailyBarDate :one
+SELECT max(date)::date AS newest FROM daily_bars WHERE symbol = $1
+`
+
+func (q *Queries) NewestDailyBarDate(ctx context.Context, symbol string) (pgtype.Date, error) {
+	row := q.db.QueryRow(ctx, newestDailyBarDate, symbol)
+	var newest pgtype.Date
+	err := row.Scan(&newest)
+	return newest, err
 }
 
 const saveCompanyProfile = `-- name: SaveCompanyProfile :exec
@@ -73,4 +118,40 @@ func (q *Queries) SaveCompanyProfile(ctx context.Context, arg SaveCompanyProfile
 		arg.FetchedAt,
 	)
 	return err
+}
+
+const saveDailyBars = `-- name: SaveDailyBars :execrows
+INSERT INTO daily_bars (symbol, date, open, high, low, close, volume)
+SELECT $1, incoming.date, incoming.open, incoming.high, incoming.low, incoming.close, incoming.volume
+FROM (SELECT unnest($2::date[]) AS date, unnest($3::float8[]) AS open, unnest($4::float8[]) AS high,
+             unnest($5::float8[]) AS low, unnest($6::float8[]) AS close, unnest($7::bigint[]) AS volume) AS incoming
+ON CONFLICT (symbol, date) DO UPDATE SET
+    open = EXCLUDED.open, high = EXCLUDED.high, low = EXCLUDED.low, close = EXCLUDED.close, volume = EXCLUDED.volume
+`
+
+type SaveDailyBarsParams struct {
+	Symbol  string
+	Dates   []pgtype.Date
+	Opens   []float64
+	Highs   []float64
+	Lows    []float64
+	Closes  []float64
+	Volumes []int64
+}
+
+// Upsert: the newest stored day is fetched again, so a bar still forming today gets its final values.
+func (q *Queries) SaveDailyBars(ctx context.Context, arg SaveDailyBarsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, saveDailyBars,
+		arg.Symbol,
+		arg.Dates,
+		arg.Opens,
+		arg.Highs,
+		arg.Lows,
+		arg.Closes,
+		arg.Volumes,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }

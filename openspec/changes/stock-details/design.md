@@ -35,8 +35,8 @@ ALTER TABLE company_profiles
 ### 2. Type rule in Go, set in the same statement as the profile upsert
 Found → `stock`. Not found → `etf` if the name matches `\b(ETF|ETN|Fund|Trust)\b` (case-insensitive) or starts with an issuer from a short list, else `unknown`. Closed-end funds such as PDI become `etf`: accepted, the type only drives a label. A profile and the type are written in one transaction.
 
-### 3. Daily bars: backfill and top-up in the request
-On each details call: read the newest stored date for the symbol. None → fetch from today − 2 years. Older than yesterday (New York) → fetch from that date + 1. Upsert with `ON CONFLICT (symbol, date) DO NOTHING`. `end` is now − 15 minutes. `shortcut:` on weekends this makes one extra small Alpaca call per view; B4's nightly job removes the need.
+### 3. Daily bars: backfill and refresh in the request
+Read the newest stored date for the symbol. None → fetch from now − 2 years. Otherwise fetch from that date (inclusive) and upsert (`ON CONFLICT (symbol, date) DO UPDATE`). Checked on 9 Dec 2026: a daily bar's close is the official regular close (129.86 vs 129.72 for the last minute bar) but its volume includes extended hours, so today's bar keeps changing until the evening; refetching the newest day fixes it. `end` is sent as a full time (now − 15 minutes) because an end date of today gets 403. The handler runs this at most once a minute per symbol (same cache as the price), so it is one small Alpaca call per minute per viewed symbol; B4's nightly job keeps unviewed symbols current.
 Alternative: return `null` changes until B4. Rejected by the user (9 Dec 2026).
 
 ### 4. In-memory caches for price and clock
