@@ -10,7 +10,7 @@
 
 > Go + PostgreSQL backend for StockSense: search US stocks, view stock details with charts, and keep a watchlist. The Next.js frontend lives in a separate repo and only talks to this API; it never calls Alpaca or Finnhub directly.
 
-Swagger UI, available once the API is running locally.
+📖 **API docs:** [Swagger UI → http://localhost:8080/docs](http://localhost:8080/docs) · [OpenAPI spec](http://localhost:8080/openapi.yaml) (open after `make dev`; use your `PORT` if you changed it)
 
 ## Prerequisites
 
@@ -38,7 +38,7 @@ make dev                       # start Postgres, run migrations, serve the API o
 curl localhost:8080/healthz    # check the API and database are up
 ```
 
-API docs (Swagger UI): http://localhost:8080/docs · spec: http://localhost:8080/openapi.yaml.
+API docs: [Swagger UI](http://localhost:8080/docs) · [OpenAPI spec](http://localhost:8080/openapi.yaml)
 If `API_KEY` is set, click **Authorize** and enter the key before trying requests.
 
 | Command                              | What it does                                                     |
