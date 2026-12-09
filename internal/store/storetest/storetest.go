@@ -1,4 +1,5 @@
-package job
+// Package storetest gives database tests a freshly migrated, throwaway schema.
+package storetest
 
 import (
 	"context"
@@ -15,9 +16,9 @@ import (
 	"stock-sense-api/internal/store"
 )
 
-// testPool migrates a fresh schema and drops it after the test, so tests never
+// Pool migrates a fresh schema and drops it after the test, so tests never
 // touch the dev tables. Skips under -short (make test) or when DATABASE_URL is unset.
-func testPool(t *testing.T) *pgxpool.Pool {
+func Pool(t testing.TB) *pgxpool.Pool {
 	t.Helper()
 	if testing.Short() {
 		t.Skip("database test: run make test-all")
@@ -64,18 +65,4 @@ func testPool(t *testing.T) *pgxpool.Pool {
 	}
 	t.Cleanup(pool.Close)
 	return pool
-}
-
-func TestTestPoolIsolated(t *testing.T) {
-	pool := testPool(t)
-	var currentSchema, tableSchema string
-	err := pool.QueryRow(context.Background(), `SELECT current_schema(), pg_namespace.nspname
-		FROM pg_class JOIN pg_namespace ON pg_namespace.oid = pg_class.relnamespace
-		WHERE pg_class.oid = 'symbols'::regclass`).Scan(&currentSchema, &tableSchema)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if currentSchema == "public" || tableSchema != currentSchema {
-		t.Fatalf("symbols resolves to schema %q, test schema is %q", tableSchema, currentSchema)
-	}
 }

@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestAlpacaAssets(t *testing.T) {
@@ -48,5 +49,51 @@ func TestAlpacaAssets(t *testing.T) {
 				t.Fatalf("assets = %+v", assets)
 			}
 		})
+	}
+}
+
+func TestAlpacaDailyBars(t *testing.T) {
+	start := time.Date(2026, 11, 3, 0, 0, 0, 0, time.UTC)
+	end := time.Date(2026, 12, 7, 0, 0, 0, 0, time.UTC)
+	var requests []string
+	fakeAlpaca := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		query := r.URL.Query()
+		requests = append(requests, query.Get("page_token"))
+		want := map[string]string{"symbols": "AAPL,NVDA", "timeframe": "1Day", "feed": "sip", "adjustment": "raw", "limit": "10000", "start": "2026-11-03", "end": "2026-12-07"}
+		for name, value := range want {
+			if query.Get(name) != value {
+				t.Errorf("%s = %q, want %q", name, query.Get(name), value)
+			}
+		}
+		if r.URL.Path != "/v2/stocks/bars" || r.Header.Get("APCA-API-KEY-ID") != "id" {
+			t.Errorf("unexpected request %s", r.URL)
+		}
+		// The first page ends inside NVDA's bars, so NVDA continues on page two.
+		if query.Get("page_token") == "" {
+			_, _ = w.Write([]byte(`{"bars":{"AAPL":[{"t":"2026-12-04T05:00:00Z","c":280,"v":1000}],"NVDA":[{"t":"2026-12-04T05:00:00Z","c":180,"v":2000}]},"next_page_token":"page-2"}`))
+			return
+		}
+		_, _ = w.Write([]byte(`{"bars":{"NVDA":[{"t":"2026-12-05T05:00:00Z","c":182,"v":3000}]},"next_page_token":null}`))
+	}))
+	defer fakeAlpaca.Close()
+
+	barsBySymbol, err := NewAlpaca(fakeAlpaca.URL, "id", "secret").DailyBars(context.Background(), []string{"AAPL", "NVDA"}, start, end)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(requests) != 2 || requests[1] != "page-2" {
+		t.Fatalf("page tokens sent = %q, want first page then page-2", requests)
+	}
+	if len(barsBySymbol["AAPL"]) != 1 || len(barsBySymbol["NVDA"]) != 2 || barsBySymbol["NVDA"][1].Close != 182 || barsBySymbol["NVDA"][1].Volume != 3000 {
+		t.Fatalf("bars = %+v", barsBySymbol)
+	}
+
+	failing := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusForbidden)
+		_, _ = w.Write([]byte(`{"message":"subscription does not permit querying recent SIP data"}`))
+	}))
+	defer failing.Close()
+	if _, err := NewAlpaca(failing.URL, "id", "secret").DailyBars(context.Background(), []string{"AAPL"}, start, end); err == nil || !strings.Contains(err.Error(), "alpaca bars: status 403") {
+		t.Fatalf("err = %v, want alpaca bars: status 403", err)
 	}
 }

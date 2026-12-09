@@ -47,16 +47,16 @@ Every step that adds a route also ends with: `openapi.yaml` updated, Bruno reque
 - [x] Done when: real run gave 13,263 active symbols (1,213 OTC skipped) and a rerun changed nothing (8 Dec 2026)
 - Moved to B6: daily 05:30 Bangkok schedule (needs the host decision)
 
-### B2 Search API · `in progress`
+### B2 Search API · `done`
 - [x] Request/response confirmed with the user (8 Dec 2026)
 - [x] OpenSpec change `error-format`: UPPER_SNAKE_CASE codes, `details`, `X-Request-Id` on every response
 - [x] `pg_trgm` extension and trigram indexes on symbol and name (in migration 00001)
-- [ ] `dollar_volume` column: 20-trading-day average of close × volume from SIP daily bars, refreshed after sync-symbols
-- [ ] Ranking query: exact ticker → ticker prefix → name prefix → similar name, then dollar volume
-- [ ] `inWatchlist` flag in each result
-- [ ] `GET /api/v1/search?query=&page=&pageSize=` returning `{ items, page, pageSize, total, totalPages }`; 400 `INVALID_PARAMETER` on bad input
-- [ ] Tests
-- [ ] Done when: "nv" returns NVDA first in under 100 ms
+- [x] `avg_dollar_volume` column (`go run ./cmd/worker update-dollar-volume`, B6 schedules it after sync-symbols): 20-trading-day average of close × volume from SIP daily bars, refreshed after sync-symbols
+- [x] Ranking query: exact ticker → ticker prefix → name prefix → similar name, then dollar volume
+- [x] `inWatchlist` flag in each result
+- [x] `GET /api/v1/search?query=&page=&pageSize=` returning `{ items, page, pageSize, total, totalPages }`; 400 `INVALID_PARAMETER` on bad input
+- [x] Tests
+- [x] Done when: "nv" returns NVDA first in 21 ms at the API; "nvidea" finds NVDA (73 ms); "app" returns APP first (8 Dec 2026)
 
 ### B3 Stock details · `todo`
 - [ ] Finnhub key and client: `/stock/profile2`
@@ -88,7 +88,7 @@ Every step that adds a route also ends with: `openapi.yaml` updated, Bruno reque
 - [x] Structured request logs (slog JSON)
 - [ ] OpenAPI covers every route
 - [ ] Deploy (needs the host decision)
-- [ ] Schedule `sync-symbols` daily at 05:30 Bangkok (moved from B1)
+- [ ] Schedule `sync-symbols` then `update-dollar-volume` daily at 05:30 Bangkok (moved from B1/B2)
 - [ ] Done when: 20-symbol watchlist loads in one call under 500 ms
 
 ## API

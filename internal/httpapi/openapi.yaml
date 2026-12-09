@@ -54,6 +54,65 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+  /api/v1/search:
+    get:
+      summary: Search active stocks and ETFs by ticker or company name
+      description: |
+        Ranked by match type: exact ticker, ticker prefix, company name prefix, then similar name
+        (typos; queries of 3+ characters). Within each, higher 20-day average dollar volume first,
+        then ticker A-Z. `%` and `_` in the query are literal. Data comes from our database (no `source`).
+      parameters:
+        - $ref: "#/components/parameters/RequestId"
+        - name: query
+          in: query
+          required: true
+          description: Ticker or company name, 1-50 characters after trimming spaces, any case
+          schema: { type: string, minLength: 1, maxLength: 50, example: nv }
+        - name: page
+          in: query
+          description: Page number, 1 or more
+          schema: { type: integer, minimum: 1, maximum: 2147483647, default: 1 }
+        - name: pageSize
+          in: query
+          description: Items per page
+          schema: { type: integer, minimum: 1, maximum: 50, default: 10 }
+      responses:
+        "200":
+          description: One page of matches. A page past the end has `items` empty and the real `total`.
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/RequestId" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SearchEnvelope" }
+              example:
+                data:
+                  items:
+                    - { symbol: NVDA, name: NVIDIA Corporation Common Stock, exchange: NASDAQ, type: unknown, inWatchlist: false }
+                    - { symbol: NVDL, name: GraniteShares ETF Trust GraniteShares 2x Long NVDA Daily ETF, exchange: NASDAQ, type: unknown, inWatchlist: false }
+                  page: 1
+                  pageSize: 10
+                  total: 52
+                  totalPages: 6
+        "400":
+          description: Bad parameters; `details` lists every one
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/RequestId" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              example:
+                error:
+                  code: INVALID_PARAMETER
+                  message: query is required (1-50 characters), page must be 1 or more, pageSize 1-50
+                  details:
+                    - { field: query, reason: REQUIRED }
+                    - { field: pageSize, reason: NOT_A_NUMBER }
+                  requestId: 3f0c9a52-6b1d-4c8e-9a41-2f8e5c7d1b90
+                  timestamp: "2026-12-08T15:40:00Z"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalError"
 components:
   securitySchemes:
     ApiKey:
@@ -90,6 +149,15 @@ components:
           schema: { $ref: "#/components/schemas/Error" }
           example:
             error: { code: RESOURCE_NOT_FOUND, message: no route for GET /api/v1/nothing-here, requestId: 3f0c9a52-6b1d-4c8e-9a41-2f8e5c7d1b90, timestamp: "2026-12-08T15:40:00Z" }
+    InternalError:
+      description: Our own code or database failed; the cause is only in the server log
+      headers:
+        X-Request-Id: { $ref: "#/components/headers/RequestId" }
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+          example:
+            error: { code: INTERNAL_ERROR, message: something went wrong on our side; quote the requestId if you report it, requestId: 3f0c9a52-6b1d-4c8e-9a41-2f8e5c7d1b90, timestamp: "2026-12-08T15:40:00Z" }
     ServiceUnavailable:
       description: Database is not reachable
       headers:
@@ -107,6 +175,29 @@ components:
           type: object
           properties:
             status: { type: string, example: ok }
+    SearchItem:
+      type: object
+      required: [symbol, name, exchange, type, inWatchlist]
+      properties:
+        symbol: { type: string, example: NVDA }
+        name: { type: string, description: Name as Alpaca lists it (B3 brings clean names), example: NVIDIA Corporation Common Stock }
+        exchange: { type: string, example: NASDAQ }
+        type: { type: string, enum: [stock, etf, unknown], description: unknown until B3 reads the Finnhub profile }
+        inWatchlist: { type: boolean }
+    SearchEnvelope:
+      type: object
+      properties:
+        data:
+          type: object
+          required: [items, page, pageSize, total, totalPages]
+          properties:
+            items:
+              type: array
+              items: { $ref: "#/components/schemas/SearchItem" }
+            page: { type: integer, example: 1 }
+            pageSize: { type: integer, example: 10 }
+            total: { type: integer, description: All matches, not just this page, example: 52 }
+            totalPages: { type: integer, example: 6 }
     FieldError:
       type: object
       required: [field, reason]

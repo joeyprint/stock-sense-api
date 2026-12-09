@@ -33,6 +33,51 @@ func (q *Queries) DeactivateMissingSymbols(ctx context.Context, keptSymbols []st
 	return result.RowsAffected(), nil
 }
 
+const listActiveSymbols = `-- name: ListActiveSymbols :many
+SELECT symbol FROM symbols WHERE active ORDER BY symbol
+`
+
+func (q *Queries) ListActiveSymbols(ctx context.Context) ([]string, error) {
+	rows, err := q.db.Query(ctx, listActiveSymbols)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var symbol string
+		if err := rows.Scan(&symbol); err != nil {
+			return nil, err
+		}
+		items = append(items, symbol)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const setDollarVolumes = `-- name: SetDollarVolumes :execrows
+UPDATE symbols
+SET avg_dollar_volume = incoming.avg_dollar_volume
+FROM (SELECT unnest($1::text[]) AS symbol, unnest($2::float8[]) AS avg_dollar_volume) AS incoming
+WHERE symbols.symbol = incoming.symbol
+`
+
+type SetDollarVolumesParams struct {
+	Symbols          []string
+	AvgDollarVolumes []float64
+}
+
+// Bulk update in one round trip; symbols not listed keep their value.
+func (q *Queries) SetDollarVolumes(ctx context.Context, arg SetDollarVolumesParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setDollarVolumes, arg.Symbols, arg.AvgDollarVolumes)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const upsertSymbols = `-- name: UpsertSymbols :execrows
 INSERT INTO symbols (symbol, name, exchange, tradable, fractionable, active, updated_at)
 SELECT

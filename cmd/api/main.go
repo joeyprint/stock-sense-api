@@ -14,6 +14,7 @@ import (
 	"stock-sense-api/internal/config"
 	"stock-sense-api/internal/httpapi"
 	"stock-sense-api/internal/store"
+	"stock-sense-api/internal/store/queries"
 )
 
 func main() {
@@ -40,7 +41,7 @@ func run(log *slog.Logger) error {
 
 	httpServer := &http.Server{
 		Addr:              ":" + cfg.Port,
-		Handler:           httpapi.New(db, cfg.APIKey, log).Handler(),
+		Handler:           httpapi.New(db, queries.New(db.Pool), cfg.APIKey, log).Handler(),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 	go func() {

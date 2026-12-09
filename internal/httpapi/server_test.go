@@ -20,7 +20,7 @@ type fakeDB struct{ err error }
 func (fake fakeDB) Ping(context.Context) error { return fake.err }
 
 func newTestServer(db Pinger, key string) http.Handler {
-	return New(db, key, slog.New(slog.NewTextHandler(io.Discard, nil))).Handler()
+	return New(db, nil, key, slog.New(slog.NewTextHandler(io.Discard, nil))).Handler()
 }
 
 func get(handler http.Handler, path string, headers map[string]string) *httptest.ResponseRecorder {
@@ -84,7 +84,7 @@ func TestAPIKey(t *testing.T) {
 
 func TestRequestID(t *testing.T) {
 	var logs bytes.Buffer
-	handler := New(fakeDB{}, "", slog.New(slog.NewJSONHandler(&logs, nil))).Handler()
+	handler := New(fakeDB{}, nil, "", slog.New(slog.NewJSONHandler(&logs, nil))).Handler()
 
 	testCases := []struct {
 		name     string

@@ -23,3 +23,13 @@ ON CONFLICT (symbol) DO UPDATE SET
 -- name: DeactivateMissingSymbols :execrows
 UPDATE symbols SET active = false, updated_at = now()
 WHERE active AND NOT (symbol = ANY(@kept_symbols::text[]));
+
+-- name: ListActiveSymbols :many
+SELECT symbol FROM symbols WHERE active ORDER BY symbol;
+
+-- name: SetDollarVolumes :execrows
+-- Bulk update in one round trip; symbols not listed keep their value.
+UPDATE symbols
+SET avg_dollar_volume = incoming.avg_dollar_volume
+FROM (SELECT unnest(@symbols::text[]) AS symbol, unnest(@avg_dollar_volumes::float8[]) AS avg_dollar_volume) AS incoming
+WHERE symbols.symbol = incoming.symbol;

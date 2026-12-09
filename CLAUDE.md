@@ -32,4 +32,6 @@ Full plan: docs/PLAN.md (source: the "แผน Phase 1 ข้อมูลหุ
 
 ## Status
 - B0 done: skeleton, config, Postgres + migration for symbols, company_profiles, daily_bars, watchlist_items, /healthz, X-API-Key middleware, CI.
-- Next: B1 sync symbols from Alpaca `/v2/assets`.
+- B1 done: `go run ./cmd/worker sync-symbols` (Alpaca `/v2/assets`, OTC excluded).
+- B2 done: error format + `X-Request-Id`; `GET /api/v1/search`; `go run ./cmd/worker update-dollar-volume` ranks results.
+- Next: B3 stock details (Finnhub profile, latest SIP price). DB tests use `storetest.Pool(t)`.

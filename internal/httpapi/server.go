@@ -17,13 +17,14 @@ type Pinger interface {
 }
 
 type Server struct {
-	db     Pinger
-	apiKey string
-	log    *slog.Logger
+	db      Pinger
+	symbols SymbolSearcher
+	apiKey  string
+	log     *slog.Logger
 }
 
-func New(db Pinger, apiKey string, log *slog.Logger) *Server {
-	return &Server{db: db, apiKey: apiKey, log: log}
+func New(db Pinger, symbols SymbolSearcher, apiKey string, log *slog.Logger) *Server {
+	return &Server{db: db, symbols: symbols, apiKey: apiKey, log: log}
 }
 
 func (server *Server) Handler() http.Handler {
@@ -37,9 +38,9 @@ func (server *Server) Handler() http.Handler {
 	api.HandleFunc("GET /api/v1/ping", func(w http.ResponseWriter, r *http.Request) {
 		OK(w, map[string]string{"pong": "ok"})
 	})
+	api.HandleFunc("GET /api/v1/search", server.searchSymbols)
 	api.HandleFunc("/api/", notFound)
-	// B2–B6 routes go here:
-	//   GET    /api/v1/search?query=&page=&pageSize=
+	// B3–B6 routes go here:
 	//   GET    /api/v1/stocks/{symbol}
 	//   GET    /api/v1/stocks/{symbol}/candles?range=
 	//   GET    /api/v1/quotes?symbols=

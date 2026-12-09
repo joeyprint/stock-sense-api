@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"stock-sense-api/internal/provider"
+	"stock-sense-api/internal/store/storetest"
 )
 
 type fakeSource struct {
@@ -67,7 +68,7 @@ func TestUsableAssetsSkipsOTC(t *testing.T) {
 }
 
 func TestSyncSymbols(t *testing.T) {
-	db := testPool(t)
+	db := storetest.Pool(t)
 
 	// First run fills the list; OTC is skipped.
 	result := syncWith(t, db, apple, spyETF, nestleOTC)
@@ -112,7 +113,7 @@ func TestSyncSymbols(t *testing.T) {
 }
 
 func TestSyncSymbolsRefusesBadResponse(t *testing.T) {
-	db := testPool(t)
+	db := storetest.Pool(t)
 	syncWith(t, db, apple, spyETF, provider.Asset{Symbol: "MSFT", Name: "Microsoft", Exchange: "NASDAQ"})
 	before := storedSymbols(t, db)
 

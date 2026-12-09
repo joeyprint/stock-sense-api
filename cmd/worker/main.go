@@ -11,6 +11,7 @@ import (
 	"sort"
 	"strings"
 	"syscall"
+	"time"
 
 	"stock-sense-api/internal/config"
 	"stock-sense-api/internal/job"
@@ -19,7 +20,8 @@ import (
 )
 
 var jobs = map[string]func(ctx context.Context, cfg config.Config, db *store.Store, log *slog.Logger) error{
-	"sync-symbols": syncSymbols,
+	"sync-symbols":         syncSymbols,
+	"update-dollar-volume": updateDollarVolume,
 }
 
 func main() {
@@ -63,5 +65,19 @@ func syncSymbols(ctx context.Context, cfg config.Config, db *store.Store, log *s
 		return err
 	}
 	log.Info("sync-symbols done", "upserted", result.Upserted, "skippedOtc", result.SkippedOTC, "deactivated", result.Deactivated)
+	return nil
+}
+
+// updateDollarVolume runs after sync-symbols so it covers newly listed symbols.
+func updateDollarVolume(ctx context.Context, cfg config.Config, db *store.Store, log *slog.Logger) error {
+	if cfg.AlpacaKeyID == "" || cfg.AlpacaSecretKey == "" {
+		return errors.New("ALPACA_KEY_ID and ALPACA_SECRET_KEY are required")
+	}
+	dataAPI := provider.NewAlpaca(cfg.AlpacaDataURL, cfg.AlpacaKeyID, cfg.AlpacaSecretKey)
+	result, err := job.UpdateDollarVolume(ctx, db.Pool, dataAPI, time.Now())
+	if err != nil {
+		return err
+	}
+	log.Info("update-dollar-volume done", "symbols", result.Symbols, "updated", result.Updated, "withoutBars", result.WithoutBars)
 	return nil
 }

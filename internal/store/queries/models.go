@@ -29,14 +29,15 @@ type DailyBar struct {
 }
 
 type Symbol struct {
-	Symbol       string
-	Name         string
-	Exchange     string
-	Type         string
-	Tradable     bool
-	Fractionable bool
-	Active       bool
-	UpdatedAt    pgtype.Timestamptz
+	Symbol          string
+	Name            string
+	Exchange        string
+	Type            string
+	Tradable        bool
+	Fractionable    bool
+	Active          bool
+	UpdatedAt       pgtype.Timestamptz
+	AvgDollarVolume pgtype.Numeric
 }
 
 type WatchlistItem struct {
