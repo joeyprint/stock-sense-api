@@ -28,3 +28,9 @@ ON CONFLICT (symbol, date) DO UPDATE SET
 
 -- name: DailyClosesSince :many
 SELECT date, close::float8 AS close FROM daily_bars WHERE symbol = @symbol AND date >= @since ORDER BY date;
+
+-- name: GetActiveSymbol :one
+SELECT symbols.symbol, symbols.name, symbols.exchange, symbols.type,
+       EXISTS (SELECT 1 FROM watchlist_items WHERE watchlist_items.symbol = symbols.symbol) AS in_watchlist
+FROM symbols
+WHERE symbols.symbol = @symbol AND symbols.active;

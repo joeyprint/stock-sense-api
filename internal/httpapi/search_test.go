@@ -34,7 +34,7 @@ func (fake *fakeSearcher) CountSymbolMatches(context.Context, string) (int64, er
 }
 
 func searchServer(searcher *fakeSearcher) http.Handler {
-	return New(fakeDB{}, searcher, "", slog.New(slog.NewTextHandler(io.Discard, nil))).Handler()
+	return New(fakeDB{}, searcher, nil, "", slog.New(slog.NewTextHandler(io.Discard, nil))).Handler()
 }
 
 func TestSearchResponse(t *testing.T) {

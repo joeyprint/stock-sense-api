@@ -23,10 +23,11 @@ const (
 
 // Reasons for a FieldError.
 const (
-	ReasonRequired   = "REQUIRED"
-	ReasonTooLong    = "TOO_LONG"
-	ReasonNotANumber = "NOT_A_NUMBER"
-	ReasonOutOfRange = "OUT_OF_RANGE"
+	ReasonRequired      = "REQUIRED"
+	ReasonTooLong       = "TOO_LONG"
+	ReasonNotANumber    = "NOT_A_NUMBER"
+	ReasonOutOfRange    = "OUT_OF_RANGE"
+	ReasonInvalidFormat = "INVALID_FORMAT"
 )
 
 // FieldError names one bad request parameter, as the client sent it.

@@ -45,6 +45,34 @@ func (q *Queries) DailyClosesSince(ctx context.Context, arg DailyClosesSincePara
 	return items, nil
 }
 
+const getActiveSymbol = `-- name: GetActiveSymbol :one
+SELECT symbols.symbol, symbols.name, symbols.exchange, symbols.type,
+       EXISTS (SELECT 1 FROM watchlist_items WHERE watchlist_items.symbol = symbols.symbol) AS in_watchlist
+FROM symbols
+WHERE symbols.symbol = $1 AND symbols.active
+`
+
+type GetActiveSymbolRow struct {
+	Symbol      string
+	Name        string
+	Exchange    string
+	Type        string
+	InWatchlist bool
+}
+
+func (q *Queries) GetActiveSymbol(ctx context.Context, symbol string) (GetActiveSymbolRow, error) {
+	row := q.db.QueryRow(ctx, getActiveSymbol, symbol)
+	var i GetActiveSymbolRow
+	err := row.Scan(
+		&i.Symbol,
+		&i.Name,
+		&i.Exchange,
+		&i.Type,
+		&i.InWatchlist,
+	)
+	return i, err
+}
+
 const getCompanyProfile = `-- name: GetCompanyProfile :one
 SELECT symbol, industry, logo_url, market_cap, website, fetched_at, name, ipo_date, profile_found FROM company_profiles WHERE symbol = $1
 `

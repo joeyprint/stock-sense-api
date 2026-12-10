@@ -19,9 +19,9 @@ One commit per numbered group, each shown for review before committing.
 
 ## 4. Stock details route (commit 3)
 
-- [ ] 4.1 Add range and previousClose calculation; verify unit tests for 1D before/after 16:00 New York, 1M/6M/1Y/YTD references, missing references → `null`, rounding
-- [ ] 4.2 Add `GET /api/v1/stocks/{symbol}` with the 60 s caches and fallbacks, and `ReasonInvalidFormat`; verify handler tests for 400, 404, the full response, Finnhub down, Alpaca down with and without stored bars, cache reuse
-- [ ] 4.3 Update `openapi.yaml` (route, `StockDetails` schema, 400/404 examples, `INVALID_FORMAT`) and add Bruno `stocks/` (`getStock.yml`, `getStockInvalid.yml`); verify the spec parses with all refs and the YAML parses
+- [x] 4.1 Add range and previousClose calculation; verify unit tests for 1D before/after 16:00 New York, 1M/6M/1Y/YTD references, missing references → `null`, rounding
+- [x] 4.2 Add `GET /api/v1/stocks/{symbol}` with the 60 s caches and fallbacks, and `ReasonInvalidFormat`; verify handler tests for 400, 404, the full response, Finnhub down, Alpaca down with and without stored bars, cache reuse
+- [x] 4.3 Update `openapi.yaml` (route, `StockDetails` schema, 400/404 examples, `INVALID_FORMAT`) and add Bruno `stocks/` (`getStock.yml`, `getStockInvalid.yml`); verify the spec parses with all refs and the YAML parses
 
 ## 5. Check (commit 4)
 

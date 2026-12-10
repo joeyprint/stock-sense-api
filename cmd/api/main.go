@@ -13,6 +13,8 @@ import (
 
 	"stock-sense-api/internal/config"
 	"stock-sense-api/internal/httpapi"
+	"stock-sense-api/internal/provider"
+	"stock-sense-api/internal/stocks"
 	"stock-sense-api/internal/store"
 	"stock-sense-api/internal/store/queries"
 )
@@ -39,9 +41,14 @@ func run(log *slog.Logger) error {
 	}
 	defer db.Close()
 
+	alpacaData := provider.NewAlpaca(cfg.AlpacaDataURL, cfg.AlpacaKeyID, cfg.AlpacaSecretKey)
+	alpacaTrading := provider.NewAlpaca(cfg.AlpacaTradeURL, cfg.AlpacaKeyID, cfg.AlpacaSecretKey)
+	finnhub := provider.NewFinnhub(cfg.FinnhubBaseURL, cfg.FinnhubAPIKey)
+	stockDetails := stocks.NewService(db.Pool, finnhub, alpacaData, alpacaData, alpacaTrading)
+
 	httpServer := &http.Server{
 		Addr:              ":" + cfg.Port,
-		Handler:           httpapi.New(db, queries.New(db.Pool), cfg.APIKey, log).Handler(),
+		Handler:           httpapi.New(db, queries.New(db.Pool), stockDetails, cfg.APIKey, log).Handler(),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 	go func() {

@@ -11,6 +11,8 @@ tags:
     description: Health check and auth check
   - name: search
     description: Find stocks and ETFs by ticker or company name
+  - name: stocks
+    description: One stock's profile, latest price, range changes and market status
 paths:
   /healthz:
     get:
@@ -109,6 +111,74 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "500":
           $ref: "#/components/responses/InternalError"
+  /api/v1/stocks/{symbol}:
+    get:
+      tags: [stocks]
+      summary: Stock details in one call
+      description: |
+        Profile from Finnhub (reused 7 days; `null` when Finnhub has none, e.g. ETFs), latest price from the newest
+        Alpaca SIP 1-minute bar at least 15 minutes old in any session (pre-market, regular, after-hours, overnight),
+        % change per range from stored daily closes, and the Alpaca market clock. Price and clock are reused 60 s.
+        The first call for a symbol stores 2 years of daily bars, so it can take a second or two.
+        A provider failure never fails the call: stored data is served and `source.delayed` is true.
+      parameters:
+        - name: symbol
+          in: path
+          required: true
+          description: Ticker, any case; 1-10 characters of A-Z or `.`
+          schema: { type: string, pattern: "^[A-Za-z.]{1,10}$", example: NVDA }
+      responses:
+        "200":
+          description: The stock's details
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/RequestId" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StockDetailsEnvelope" }
+              example:
+                data:
+                  symbol: NVDA
+                  name: NVIDIA Corporation
+                  exchange: NASDAQ
+                  type: stock
+                  inWatchlist: false
+                  profile: { industry: Semiconductors, logoUrl: "https://static2.finnhub.io/file/publicdatany/finnhubimage/stock_logo/942959144056.png", website: "https://www.nvidia.com", marketCap: 3129625883232, ipoDate: "1999-01-22", asOfTime: "2026-12-09T06:00:00Z" }
+                  price: { last: 128.26, time: "2026-12-09T05:40:00Z", previousClose: 129.86 }
+                  changes:
+                    - { range: 1D, amount: -1.6, percent: -1.23 }
+                    - { range: 1M, amount: 8.26, percent: 6.88 }
+                    - { range: 6M, amount: 28.26, percent: 28.26 }
+                    - { range: 1Y, amount: 48.26, percent: 60.32 }
+                    - { range: YTD, amount: 38.26, percent: 42.51 }
+                  market: { isOpen: false, nextOpen: "2026-12-09T14:30:00Z", nextClose: "2026-12-09T21:00:00Z" }
+                  source: { provider: alpaca, asOfTime: "2026-12-09T05:40:00Z", delayed: false }
+        "400":
+          description: The symbol has characters other than A-Z or `.`, or is longer than 10
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/RequestId" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              example:
+                error:
+                  code: INVALID_PARAMETER
+                  message: symbol must be 1-10 characters of A-Z or .
+                  details: [{ field: symbol, reason: INVALID_FORMAT }]
+                  requestId: 3f0c9a52-6b1d-4c8e-9a41-2f8e5c7d1b90
+                  timestamp: "2026-12-09T06:00:00Z"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: No active symbol with that ticker
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/RequestId" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              example:
+                error: { code: RESOURCE_NOT_FOUND, message: no active symbol ZZZZ, requestId: 3f0c9a52-6b1d-4c8e-9a41-2f8e5c7d1b90, timestamp: "2026-12-09T06:00:00Z" }
+        "500":
+          $ref: "#/components/responses/InternalError"
 components:
   securitySchemes:
     ApiKey:
@@ -169,9 +239,9 @@ components:
       required: [symbol, name, exchange, type, inWatchlist]
       properties:
         symbol: { type: string, example: NVDA }
-        name: { type: string, description: Name as Alpaca lists it (B3 brings clean names), example: NVIDIA Corporation Common Stock }
+        name: { type: string, description: Name as Alpaca lists it (stock details shows the Finnhub name), example: NVIDIA Corporation Common Stock }
         exchange: { type: string, example: NASDAQ }
-        type: { type: string, enum: [stock, etf, unknown], description: unknown until B3 reads the Finnhub profile }
+        type: { type: string, enum: [stock, etf, unknown], description: set the first time the symbol's details are opened; unknown before that }
         inWatchlist: { type: boolean }
     SearchEnvelope:
       type: object
@@ -187,12 +257,71 @@ components:
             pageSize: { type: integer, example: 10 }
             total: { type: integer, description: All matches, not just this page, example: 52 }
             totalPages: { type: integer, example: 6 }
+    StockDetailsEnvelope:
+      type: object
+      properties:
+        data:
+          type: object
+          required: [symbol, name, exchange, type, inWatchlist, profile, price, changes, market, source]
+          properties:
+            symbol: { type: string, example: NVDA }
+            name: { type: string, description: Finnhub company name, or the Alpaca name when there is no profile }
+            exchange: { type: string, example: NASDAQ }
+            type: { type: string, enum: [stock, etf, unknown], description: "stock: Finnhub has a profile; etf: no profile and the name has ETF/ETN/Fund/Trust or an ETF issuer" }
+            inWatchlist: { type: boolean }
+            profile:
+              type: object
+              nullable: true
+              description: null when Finnhub has no profile (ETFs on the free plan) or was never reachable
+              required: [industry, logoUrl, website, marketCap, ipoDate, asOfTime]
+              properties:
+                industry: { type: string, nullable: true, example: Semiconductors }
+                logoUrl: { type: string, nullable: true }
+                website: { type: string, nullable: true }
+                marketCap: { type: integer, format: int64, nullable: true, description: Whole US dollars }
+                ipoDate: { type: string, format: date, nullable: true }
+                asOfTime: { type: string, format: date-time, description: When Finnhub was asked }
+            price:
+              type: object
+              nullable: true
+              description: null only when Alpaca never answered for this symbol
+              required: [last, time, previousClose]
+              properties:
+                last: { type: number, description: Close of the newest SIP 1-minute bar at least 15 minutes old, or the newest stored daily close when Alpaca is down }
+                time: { type: string, format: date-time }
+                previousClose: { type: number, nullable: true, description: "Regular close used for 1D: that day's for a bar at or after 16:00 New York, otherwise the previous trading day's" }
+            changes:
+              type: array
+              description: Always 1D, 1M, 6M, 1Y, YTD in that order
+              items:
+                type: object
+                required: [range, amount, percent]
+                properties:
+                  range: { type: string, enum: [1D, 1M, 6M, 1Y, YTD] }
+                  amount: { type: number, nullable: true, description: USD; null when there is no reference close for the range }
+                  percent: { type: number, nullable: true, description: "Rounded to 2 decimals; -1.23 means -1.23%" }
+            market:
+              type: object
+              nullable: true
+              description: Alpaca clock; null when Alpaca is down
+              required: [isOpen, nextOpen, nextClose]
+              properties:
+                isOpen: { type: boolean }
+                nextOpen: { type: string, format: date-time }
+                nextClose: { type: string, format: date-time }
+            source:
+              type: object
+              required: [provider, asOfTime, delayed]
+              properties:
+                provider: { type: string, enum: [alpaca] }
+                asOfTime: { type: string, format: date-time, nullable: true, description: The price time }
+                delayed: { type: boolean, description: True while the market is open (SIP is 15 minutes late) or when stored data is served because Alpaca failed }
     FieldError:
       type: object
       required: [field, reason]
       properties:
         field: { type: string, description: Parameter name as the client sent it, example: query }
-        reason: { type: string, enum: [REQUIRED, TOO_LONG, NOT_A_NUMBER, OUT_OF_RANGE] }
+        reason: { type: string, enum: [REQUIRED, TOO_LONG, NOT_A_NUMBER, OUT_OF_RANGE, INVALID_FORMAT] }
     Error:
       type: object
       properties:
