@@ -146,10 +146,8 @@ func (service *Service) Details(ctx context.Context, symbol string) (details Det
 	}
 	if clock != nil {
 		details.Market = &Market{IsOpen: clock.IsOpen, NextOpen: clock.NextOpen.UTC(), NextClose: clock.NextClose.UTC()}
-		details.Source.Delayed = details.Source.Delayed || clock.IsOpen
-	} else {
-		details.Source.Delayed = true
 	}
+	details.Source.Delayed = details.Source.Delayed || tradingActive(latest, now)
 
 	var cutoff time.Time
 	switch {
@@ -172,6 +170,14 @@ func (service *Service) Details(ctx context.Context, symbol string) (details Det
 		details.Source.AsOfTime = &details.Price.Time
 	}
 	return details, appendErr(alpacaErrs, finnhubErr), nil
+}
+
+// activeTradingWindow: while anything trades (any session) the newest SIP bar is about 15 minutes old;
+// older means nothing has traded since, so the shown price still matches the market.
+const activeTradingWindow = 20 * time.Minute
+
+func tradingActive(latest *minuteBar, now time.Time) bool {
+	return latest != nil && latest.found && now.Sub(latest.bar.Time) <= activeTradingWindow
 }
 
 func (service *Service) latestBar(ctx context.Context, symbol string, now time.Time) (*minuteBar, error) {

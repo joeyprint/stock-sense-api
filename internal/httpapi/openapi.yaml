@@ -315,7 +315,7 @@ components:
               properties:
                 provider: { type: string, enum: [alpaca] }
                 asOfTime: { type: string, format: date-time, nullable: true, description: The price time }
-                delayed: { type: boolean, description: True while the market is open (SIP is 15 minutes late) or when stored data is served because Alpaca failed }
+                delayed: { type: boolean, description: "SIP data is always at least 15 minutes old. True while trading is active in any session (pre-market, regular, after-hours or overnight: the newest SIP minute bar is at most 20 minutes old), so the real price may differ; also true when stored data is served because Alpaca failed. False when nothing has traded since, so the shown price still matches the market." }
     FieldError:
       type: object
       required: [field, reason]

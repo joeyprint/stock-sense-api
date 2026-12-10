@@ -8,7 +8,7 @@ One commit per numbered group, each shown for review before committing.
 
 ## 2. Delayed rule (commit 1)
 
-- [ ] 2.1 Change `delayed` on `GET /stocks/{symbol}` to the newest-minute-bar rule (Decision 4); verify tests for regular session, after-hours, overnight, weekend and Alpaca down; update the `delayed` description in `openapi.yaml` and the stocks spec
+- [x] 2.1 Change `delayed` on `GET /stocks/{symbol}` to the newest-minute-bar rule (Decision 4); verify tests for regular session, after-hours, overnight, weekend and Alpaca down; update the `delayed` description in `openapi.yaml` and the stocks spec
 
 ## 3. Intraday bars (commit 2)
 

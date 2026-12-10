@@ -51,7 +51,7 @@ func newFakeProviders() fakeProviders {
 			dailyBar("2025-12-08", 80, 1), dailyBar("2025-12-31", 90, 1), dailyBar("2026-06-09", 100, 1),
 			dailyBar("2026-11-09", 120, 1), dailyBar("2026-12-07", 130.87, 1), dailyBar("2026-12-08", 129.86, 1),
 		}},
-		minuteBars: &fakeMinuteBars{found: true, bar: provider.Bar{Time: time.Date(2026, 12, 9, 5, 40, 0, 0, time.UTC), Close: 128.26}},
+		minuteBars: &fakeMinuteBars{found: true, bar: provider.Bar{Time: time.Date(2026, 12, 9, 5, 30, 0, 0, time.UTC), Close: 128.26}},
 		clock: &fakeClock{clock: provider.MarketClock{IsOpen: false,
 			NextOpen: time.Date(2026, 12, 9, 9, 30, 0, 0, newYork), NextClose: time.Date(2026, 12, 9, 16, 0, 0, 0, newYork)}},
 	}
@@ -78,10 +78,10 @@ func TestDetails(t *testing.T) {
 	got, _ := json.Marshal(details)
 	want := `{"symbol":"NVDA","name":"NVIDIA Corporation","exchange":"NASDAQ","type":"stock","inWatchlist":false,` +
 		`"profile":{"industry":"Semiconductors","logoUrl":"https://logo/nvda.png","website":"https://www.nvidia.com","marketCap":3129625883200,"ipoDate":"1999-01-22","asOfTime":"2026-12-09T06:00:00Z"},` +
-		`"price":{"last":128.26,"time":"2026-12-09T05:40:00Z","previousClose":129.86},` +
+		`"price":{"last":128.26,"time":"2026-12-09T05:30:00Z","previousClose":129.86},` +
 		`"changes":[{"range":"1D","amount":-1.6,"percent":-1.23},{"range":"1M","amount":8.26,"percent":6.88},{"range":"6M","amount":28.26,"percent":28.26},{"range":"1Y","amount":48.26,"percent":60.32},{"range":"YTD","amount":38.26,"percent":42.51}],` +
 		`"market":{"isOpen":false,"nextOpen":"2026-12-09T14:30:00Z","nextClose":"2026-12-09T21:00:00Z"},` +
-		`"source":{"provider":"alpaca","asOfTime":"2026-12-09T05:40:00Z","delayed":false}}`
+		`"source":{"provider":"alpaca","asOfTime":"2026-12-09T05:30:00Z","delayed":false}}`
 	if string(got) != want {
 		t.Fatalf("details\n got %s\nwant %s", got, want)
 	}
@@ -105,17 +105,17 @@ func TestDetails(t *testing.T) {
 		}
 	})
 
-	t.Run("market open marks the price delayed", func(t *testing.T) {
-		providers.clock.clock.IsOpen = true
-		now = detailsNow.Add(10 * time.Minute)
+	t.Run("trading in any session marks the price delayed", func(t *testing.T) {
+		now = detailsNow.Add(5 * time.Minute)                      // past the 60 s cache of the previous subtest
+		providers.minuteBars.bar.Time = now.Add(-15 * time.Minute) // e.g. after-hours: clock closed, bars still coming
 		details, _, err := service.Details(ctx, "NVDA")
 		if err != nil {
 			t.Fatal(err)
 		}
-		if !details.Market.IsOpen || !details.Source.Delayed {
-			t.Fatalf("market %+v, source %+v", details.Market, details.Source)
+		if details.Market.IsOpen || !details.Source.Delayed {
+			t.Fatalf("market %+v, source %+v: want clock closed and delayed", details.Market, details.Source)
 		}
-		providers.clock.clock.IsOpen = false
+		providers.minuteBars.bar.Time = time.Date(2026, 12, 9, 5, 30, 0, 0, time.UTC)
 	})
 
 	t.Run("Alpaca down serves the newest stored close", func(t *testing.T) {
@@ -194,5 +194,25 @@ func TestDetailsETF(t *testing.T) {
 	}
 	if details.Type != "etf" || details.Profile != nil || details.Name != "ProShares UltraPro QQQ" {
 		t.Fatalf("type %q, profile %+v, name %q", details.Type, details.Profile, details.Name)
+	}
+}
+
+func TestTradingActive(t *testing.T) {
+	now := time.Date(2026, 12, 12, 15, 0, 0, 0, time.UTC)
+	for _, testCase := range []struct {
+		name   string
+		latest *minuteBar
+		want   bool
+	}{
+		{"bar 15 minutes old (regular, pre, after or overnight)", &minuteBar{found: true, bar: provider.Bar{Time: now.Add(-15 * time.Minute)}}, true},
+		{"bar exactly 20 minutes old", &minuteBar{found: true, bar: provider.Bar{Time: now.Add(-20 * time.Minute)}}, true},
+		{"bar 21 minutes old", &minuteBar{found: true, bar: provider.Bar{Time: now.Add(-21 * time.Minute)}}, false},
+		{"Saturday, newest bar Friday 20:00 New York", &minuteBar{found: true, bar: provider.Bar{Time: time.Date(2026, 12, 12, 0, 59, 0, 0, time.UTC)}}, false},
+		{"no bar in 7 days", &minuteBar{found: false}, false},
+		{"Alpaca down", nil, false},
+	} {
+		if got := tradingActive(testCase.latest, now); got != testCase.want {
+			t.Errorf("%s: got %v, want %v", testCase.name, got, testCase.want)
+		}
 	}
 }

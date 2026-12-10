@@ -71,7 +71,7 @@ Every step that adds a route also ends with: `openapi.yaml` updated, Bruno reque
 
 ### B4 Candles · `in progress`
 - [x] Request/response confirmed with the user (10 Dec 2026): `range` enum, `intervalMinutes` integer, 1D = 04:00–20:00 New York
-- [ ] `delayed` true while trading in any session (newest SIP minute bar ≤ 20 min old), on details too
+- [x] `delayed` true while trading in any session (newest SIP minute bar ≤ 20 min old), on details too
 - [ ] 1H (1-minute) and 1D (5-minute) SIP bars, cached 60 s, not stored; last good result on Alpaca failure, else 503
 - [ ] 1M/6M/1Y/YTD from `daily_bars`, first bar = the `changes` reference
 - [ ] `GET /api/v1/stocks/{symbol}/candles?range=` with UNIX-second times + tests
