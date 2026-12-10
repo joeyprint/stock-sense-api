@@ -27,4 +27,4 @@ One commit per numbered group, each shown for review before committing.
 
 ## 6. Check (commit 5)
 
-- [ ] 6.1 Done when (docs/PLAN.md B4): live NVDA candles for all six ranges, sorted with no duplicate `time`, `1D` within 04:00–20:00 New York, daily `1M` first close equals the details 1M reference; a second call within a minute makes no Alpaca call; `make lint test-all` passes; tick B4 in docs/PLAN.md and the artifact `PROG`, set the candles `EP` to `done:1` matching `openapi.yaml`
+- [x] 6.1 Done when (docs/PLAN.md B4): live NVDA candles for all six ranges, sorted with no duplicate `time`, `1D` within 04:00–20:00 New York, daily `1M` first close equals the details 1M reference; a second call within a minute makes no Alpaca call; `make lint test-all` passes; tick B4 in docs/PLAN.md and the artifact `PROG`, set the candles `EP` to `done:1` matching `openapi.yaml`

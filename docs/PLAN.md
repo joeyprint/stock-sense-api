@@ -69,14 +69,14 @@ Every step that adds a route also ends with: `openapi.yaml` updated, Bruno reque
 - [x] `GET /api/v1/stocks/{symbol}` + tests
 - [x] Done when: `GET /stocks/NVDA` returns everything in one call; SPY and TQQQ come back as etf
 
-### B4 Candles · `in progress`
+### B4 Candles · `done`
 - [x] Request/response confirmed with the user (10 Dec 2026): `range` enum, `intervalMinutes` integer, 1D = 04:00–20:00 New York
 - [x] `delayed` true while trading in any session (newest SIP minute bar ≤ 20 min old), on details too
 - [x] 1H (1-minute) and 1D (5-minute) SIP bars, cached 60 s, not stored; last good result on Alpaca failure, else 503
 - [x] 1M/6M/1Y/YTD from `daily_bars`, first bar = the `changes` reference
 - [x] `GET /api/v1/stocks/{symbol}/candles?range=` with UNIX-second times + tests
 - [x] `update-daily-bars` job for every symbol with stored bars, 100 per Alpaca call
-- [ ] Done when: every range works, no duplicate or missing bars, within rate limits
+- [x] Done when: every range works, no duplicate or missing bars, within rate limits (10 Dec 2026: all six ranges 200, sorted and unique, 1D 82 bars 04:00–10:45 New York with none missing, daily first close = `changes` reference, repeat calls 2–5 ms from cache)
 
 ### B5 Watchlist · `todo`
 - [x] `watchlist_items` table (in migration 00001)

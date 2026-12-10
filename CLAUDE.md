@@ -35,4 +35,5 @@ Full plan: docs/PLAN.md (source: the "แผน Phase 1 ข้อมูลหุ
 - B1 done: `go run ./cmd/worker sync-symbols` (Alpaca `/v2/assets`, OTC excluded).
 - B2 done: error format + `X-Request-Id`; `GET /api/v1/stocks/search`; `go run ./cmd/worker update-dollar-volume` ranks results.
 - B3 done: `GET /api/v1/stocks/{symbol}` (Finnhub profile cached 7 days in `company_profiles`, latest SIP minute bar, Alpaca clock, 1D/1M/6M/1Y/YTD from `daily_bars`, 2-year backfill on first view); logic in `internal/stocks`.
-- Next: B4 candles. DB tests use `storetest.Pool(t)`.
+- B4 done: `GET /api/v1/stocks/{symbol}/candles?range=` (1H 1-minute, 1D 5-minute 04:00–20:00 New York, 1M–YTD daily from the `changes` reference); `delayed` follows trading in any session; `go run ./cmd/worker update-daily-bars`.
+- Next: B5 watchlist (backfill daily bars on add). DB tests use `storetest.Pool(t)`. Untested live behaviour is listed in docs/PLAN.md "Live checks to run later".
