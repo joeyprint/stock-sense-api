@@ -22,6 +22,7 @@ import (
 var jobs = map[string]func(ctx context.Context, cfg config.Config, db *store.Store, log *slog.Logger) error{
 	"sync-symbols":         syncSymbols,
 	"update-dollar-volume": updateDollarVolume,
+	"update-daily-bars":    updateDailyBars,
 }
 
 func main() {
@@ -79,5 +80,19 @@ func updateDollarVolume(ctx context.Context, cfg config.Config, db *store.Store,
 		return err
 	}
 	log.Info("update-dollar-volume done", "symbols", result.Symbols, "updated", result.Updated, "withoutBars", result.WithoutBars)
+	return nil
+}
+
+// updateDailyBars tops up daily bars for symbols already stored (viewed so far); run after the US close.
+func updateDailyBars(ctx context.Context, cfg config.Config, db *store.Store, log *slog.Logger) error {
+	if cfg.AlpacaKeyID == "" || cfg.AlpacaSecretKey == "" {
+		return errors.New("ALPACA_KEY_ID and ALPACA_SECRET_KEY are required")
+	}
+	dataAPI := provider.NewAlpaca(cfg.AlpacaDataURL, cfg.AlpacaKeyID, cfg.AlpacaSecretKey)
+	result, err := job.UpdateDailyBars(ctx, db.Pool, dataAPI, time.Now())
+	if err != nil {
+		return err
+	}
+	log.Info("update-daily-bars done", "symbols", result.Symbols, "requests", result.Requests, "barsSaved", result.BarsSaved, "withoutBars", result.WithoutBars)
 	return nil
 }

@@ -23,7 +23,7 @@ One commit per numbered group, each shown for review before committing.
 
 ## 5. Daily bar job (commit 4)
 
-- [ ] 5.1 Add `update-daily-bars` (Decision 6) and the worker command; verify DB tests with a fake Alpaca: batches of 100, only symbols with stored bars, newest day rewritten, second run adds nothing; README worker command list
+- [x] 5.1 Add `update-daily-bars` (Decision 6) and the worker command; verify DB tests with a fake Alpaca: batches of 100, only symbols with stored bars, newest day rewritten, second run adds nothing; README worker command list
 
 ## 6. Check (commit 5)
 

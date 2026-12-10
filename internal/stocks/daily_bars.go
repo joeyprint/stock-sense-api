@@ -47,9 +47,13 @@ func RefreshDailyBars(ctx context.Context, db queries.DBTX, source DailyBarSourc
 	if providerErr != nil {
 		return providerErr, nil
 	}
-	bars := barsBySymbol[symbol]
+	return nil, SaveDailyBars(ctx, db, symbol, barsBySymbol[symbol])
+}
+
+// SaveDailyBars upserts Alpaca daily bars for symbol; a stored day is overwritten with the newer values.
+func SaveDailyBars(ctx context.Context, db queries.DBTX, symbol string, bars []provider.Bar) error {
 	if len(bars) == 0 {
-		return nil, nil
+		return nil
 	}
 	params := queries.SaveDailyBarsParams{Symbol: symbol}
 	for _, bar := range bars {
@@ -60,8 +64,8 @@ func RefreshDailyBars(ctx context.Context, db queries.DBTX, source DailyBarSourc
 		params.Closes = append(params.Closes, bar.Close)
 		params.Volumes = append(params.Volumes, int64(bar.Volume))
 	}
-	_, err = store.SaveDailyBars(ctx, params)
-	return nil, err
+	_, err := queries.New(db).SaveDailyBars(ctx, params)
+	return err
 }
 
 // tradingDate: Alpaca stamps a daily bar at midnight New York time (05:00Z in winter).

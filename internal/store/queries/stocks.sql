@@ -38,3 +38,7 @@ WHERE symbols.symbol = @symbol AND symbols.active;
 -- name: DailyBarsSince :many
 SELECT date, open::float8 AS open, high::float8 AS high, low::float8 AS low, close::float8 AS close, volume
 FROM daily_bars WHERE symbol = @symbol AND date >= @since ORDER BY date;
+
+-- name: NewestDailyBarDates :many
+-- Every symbol with stored daily bars, oldest newest-date first (update-daily-bars batches in this order).
+SELECT symbol, max(date)::date AS newest FROM daily_bars GROUP BY symbol ORDER BY newest, symbol;

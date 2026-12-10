@@ -16,10 +16,12 @@ type fakeBarSource struct {
 	barsBySymbol map[string][]provider.Bar
 	err          error
 	batches      [][]string
+	starts, ends []time.Time
 }
 
-func (fake *fakeBarSource) DailyBars(_ context.Context, symbols []string, _, _ time.Time) (map[string][]provider.Bar, error) {
+func (fake *fakeBarSource) DailyBars(_ context.Context, symbols []string, start, end time.Time) (map[string][]provider.Bar, error) {
 	fake.batches = append(fake.batches, symbols)
+	fake.starts, fake.ends = append(fake.starts, start), append(fake.ends, end)
 	return fake.barsBySymbol, fake.err
 }
 

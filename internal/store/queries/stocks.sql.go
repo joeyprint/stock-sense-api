@@ -151,6 +151,36 @@ func (q *Queries) NewestDailyBarDate(ctx context.Context, symbol string) (pgtype
 	return newest, err
 }
 
+const newestDailyBarDates = `-- name: NewestDailyBarDates :many
+SELECT symbol, max(date)::date AS newest FROM daily_bars GROUP BY symbol ORDER BY newest, symbol
+`
+
+type NewestDailyBarDatesRow struct {
+	Symbol string
+	Newest pgtype.Date
+}
+
+// Every symbol with stored daily bars, oldest newest-date first (update-daily-bars batches in this order).
+func (q *Queries) NewestDailyBarDates(ctx context.Context) ([]NewestDailyBarDatesRow, error) {
+	rows, err := q.db.Query(ctx, newestDailyBarDates)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []NewestDailyBarDatesRow
+	for rows.Next() {
+		var i NewestDailyBarDatesRow
+		if err := rows.Scan(&i.Symbol, &i.Newest); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const saveCompanyProfile = `-- name: SaveCompanyProfile :exec
 WITH saved AS (
     INSERT INTO company_profiles (symbol, name, industry, logo_url, website, ipo_date, market_cap, profile_found, fetched_at)

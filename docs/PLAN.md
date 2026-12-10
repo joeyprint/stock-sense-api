@@ -75,7 +75,7 @@ Every step that adds a route also ends with: `openapi.yaml` updated, Bruno reque
 - [x] 1H (1-minute) and 1D (5-minute) SIP bars, cached 60 s, not stored; last good result on Alpaca failure, else 503
 - [x] 1M/6M/1Y/YTD from `daily_bars`, first bar = the `changes` reference
 - [x] `GET /api/v1/stocks/{symbol}/candles?range=` with UNIX-second times + tests
-- [ ] `update-daily-bars` job for every symbol with stored bars, 100 per Alpaca call
+- [x] `update-daily-bars` job for every symbol with stored bars, 100 per Alpaca call
 - [ ] Done when: every range works, no duplicate or missing bars, within rate limits
 
 ### B5 Watchlist · `todo`

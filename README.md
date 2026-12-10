@@ -50,6 +50,7 @@ If `API_KEY` is set, click **Authorize** and enter the key before trying request
 | `make build`                         | build `bin/api`, `bin/worker`, `bin/migrate`                     |
 | `go run ./cmd/worker sync-symbols`   | sync active US stocks/ETFs from Alpaca into `symbols` (OTC excluded) |
 | `go run ./cmd/worker update-dollar-volume` | 20-day average dollar volume per symbol from Alpaca SIP bars (search ranking); run after `sync-symbols` |
+| `go run ./cmd/worker update-daily-bars` | top up SIP daily bars for every symbol already stored (charts, % changes); run after the US close |
 
 Without `make`, load `.env` yourself, since the code only reads environment variables:
 
