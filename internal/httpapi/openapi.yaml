@@ -52,7 +52,7 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
-  /api/v1/search:
+  /api/v1/stocks/search:
     get:
       tags: [search]
       summary: Search active stocks and ETFs by ticker or company name

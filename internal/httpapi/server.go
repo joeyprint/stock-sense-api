@@ -39,7 +39,7 @@ func (server *Server) Handler() http.Handler {
 	api.HandleFunc("GET /api/v1/ping", func(w http.ResponseWriter, r *http.Request) {
 		OK(w, map[string]string{"pong": "ok"})
 	})
-	api.HandleFunc("GET /api/v1/search", server.searchSymbols)
+	api.HandleFunc("GET /api/v1/stocks/search", server.searchSymbols)
 	api.HandleFunc("GET /api/v1/stocks/{symbol}", server.stockDetails)
 	api.HandleFunc("/api/", notFound)
 	// B4–B6 routes go here:

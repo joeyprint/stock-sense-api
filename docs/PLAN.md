@@ -54,7 +54,7 @@ Every step that adds a route also ends with: `openapi.yaml` updated, Bruno reque
 - [x] `avg_dollar_volume` column (`go run ./cmd/worker update-dollar-volume`, B6 schedules it after sync-symbols): 20-trading-day average of close × volume from SIP daily bars, refreshed after sync-symbols
 - [x] Ranking query: exact ticker → ticker prefix → name prefix → similar name, then dollar volume
 - [x] `inWatchlist` flag in each result
-- [x] `GET /api/v1/search?query=&page=&pageSize=` returning `{ items, page, pageSize, total, totalPages }`; 400 `INVALID_PARAMETER` on bad input
+- [x] `GET /api/v1/stocks/search?query=&page=&pageSize=` returning `{ items, page, pageSize, total, totalPages }`; 400 `INVALID_PARAMETER` on bad input
 - [x] Tests
 - [x] Done when: "nv" returns NVDA first in 21 ms at the API; "nvidea" finds NVDA (73 ms); "app" returns APP first (8 Dec 2026)
 
@@ -96,7 +96,7 @@ Every step that adds a route also ends with: `openapi.yaml` updated, Bruno reque
 
 | Method | Path | Returns | Cache |
 |---|---|---|---|
-| GET | /api/v1/search?query=nv&page=1&pageSize=10 | `{ items, page, pageSize, total, totalPages }`, items carry `inWatchlist` | none (DB) |
+| GET | /api/v1/stocks/search?query=nv&page=1&pageSize=10 | `{ items, page, pageSize, total, totalPages }`, items carry `inWatchlist` | none (DB) |
 | GET | /api/v1/stocks/{symbol} | profile + latest price + % per range + market status | price 60 s, profile 7 d |
 | GET | /api/v1/stocks/{symbol}/candles?range=1M | OHLCV bars | daily from DB, intraday 60 s |
 | GET | /api/v1/quotes?symbols=AAPL,MSFT | price + % today + sparkline | 60 s |

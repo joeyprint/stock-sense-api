@@ -96,3 +96,19 @@ func TestStockDetailsErrors(t *testing.T) {
 		}
 	})
 }
+
+// /stocks/search is a literal route; it must win over /stocks/{symbol} without hiding real tickers.
+func TestStocksSearchAndDetailsRoutes(t *testing.T) {
+	searcher := &fakeSearcher{}
+	detailer := &fakeDetailer{}
+	handler := New(fakeDB{}, searcher, detailer, "", slog.New(slog.NewTextHandler(io.Discard, nil))).Handler()
+
+	get(handler, "/api/v1/stocks/search?query=nv", nil)
+	if searcher.gotParams.Query != "nv" || detailer.gotSymbol != "" {
+		t.Fatalf("/stocks/search: search query %q, details symbol %q; want search only", searcher.gotParams.Query, detailer.gotSymbol)
+	}
+	get(handler, "/api/v1/stocks/SEARCH", nil)
+	if detailer.gotSymbol != "SEARCH" {
+		t.Fatalf("/stocks/SEARCH: details symbol %q, want SEARCH", detailer.gotSymbol)
+	}
+}

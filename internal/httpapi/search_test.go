@@ -42,7 +42,7 @@ func TestSearchResponse(t *testing.T) {
 		{Symbol: "NVDA", Name: "NVIDIA Corporation Common Stock", Exchange: "NASDAQ", Type: "unknown", InWatchlist: true, Total: 52},
 		{Symbol: "NVO", Name: "Novo-Nordisk A/S", Exchange: "NYSE", Type: "unknown", Total: 52},
 	}}
-	recorder := get(searchServer(searcher), "/api/v1/search?query=%20%20nv%20", nil)
+	recorder := get(searchServer(searcher), "/api/v1/stocks/search?query=%20%20nv%20", nil)
 
 	want := `{"data":{"items":[` +
 		`{"symbol":"NVDA","name":"NVIDIA Corporation Common Stock","exchange":"NASDAQ","type":"unknown","inWatchlist":true},` +
@@ -55,7 +55,7 @@ func TestSearchResponse(t *testing.T) {
 		t.Fatalf("params = %+v, want trimmed query and defaults", searcher.gotParams)
 	}
 
-	get(searchServer(searcher), "/api/v1/search?query=nv&page=3&pageSize=5", nil)
+	get(searchServer(searcher), "/api/v1/stocks/search?query=nv&page=3&pageSize=5", nil)
 	if searcher.gotParams.RowOffset != 10 || searcher.gotParams.PageSize != 5 {
 		t.Fatalf("page 3 of 5: params = %+v", searcher.gotParams)
 	}
@@ -64,13 +64,13 @@ func TestSearchResponse(t *testing.T) {
 func TestSearchEmptyPages(t *testing.T) {
 	// Nothing matches: no count query, empty list (not null), zero pages.
 	noMatch := &fakeSearcher{}
-	recorder := get(searchServer(noMatch), "/api/v1/search?query=zzzz", nil)
+	recorder := get(searchServer(noMatch), "/api/v1/stocks/search?query=zzzz", nil)
 	if !strings.Contains(recorder.Body.String(), `{"items":[],"page":1,"pageSize":10,"total":0,"totalPages":0}`) || noMatch.countCalls != 0 {
 		t.Fatalf("no match: %s, count calls %d", recorder.Body, noMatch.countCalls)
 	}
 	// Past the last page: the real total comes from the count query.
 	pastEnd := &fakeSearcher{count: 52}
-	recorder = get(searchServer(pastEnd), "/api/v1/search?query=nv&page=9", nil)
+	recorder = get(searchServer(pastEnd), "/api/v1/stocks/search?query=nv&page=9", nil)
 	if !strings.Contains(recorder.Body.String(), `{"items":[],"page":9,"pageSize":10,"total":52,"totalPages":6}`) || pastEnd.countCalls != 1 {
 		t.Fatalf("past end: %s, count calls %d", recorder.Body, pastEnd.countCalls)
 	}
@@ -96,7 +96,7 @@ func TestSearchInvalidParameters(t *testing.T) {
 	for _, testCase := range testCases {
 		t.Run(testCase.name, func(t *testing.T) {
 			searcher := &fakeSearcher{}
-			recorder := get(searchServer(searcher), "/api/v1/search?"+testCase.query.Encode(), nil)
+			recorder := get(searchServer(searcher), "/api/v1/stocks/search?"+testCase.query.Encode(), nil)
 			var body struct {
 				Error struct {
 					Code    string       `json:"code"`
@@ -114,13 +114,13 @@ func TestSearchInvalidParameters(t *testing.T) {
 	}
 
 	// 50 Thai characters are 150 bytes but still within the 50-character limit.
-	if recorder := get(searchServer(&fakeSearcher{}), "/api/v1/search?query="+url.QueryEscape(strings.Repeat("ก", 50)), nil); recorder.Code != http.StatusOK {
+	if recorder := get(searchServer(&fakeSearcher{}), "/api/v1/stocks/search?query="+url.QueryEscape(strings.Repeat("ก", 50)), nil); recorder.Code != http.StatusOK {
 		t.Fatalf("50 multibyte characters: status %d", recorder.Code)
 	}
 }
 
 func TestSearchDatabaseError(t *testing.T) {
-	recorder := get(searchServer(&fakeSearcher{err: errors.New("pq: relation symbols does not exist")}), "/api/v1/search?query=nv", nil)
+	recorder := get(searchServer(&fakeSearcher{err: errors.New("pq: relation symbols does not exist")}), "/api/v1/stocks/search?query=nv", nil)
 	assertError(t, recorder, http.StatusInternalServerError, "INTERNAL_ERROR")
 	if strings.Contains(recorder.Body.String(), "relation") {
 		t.Fatal("database error leaked into the response")

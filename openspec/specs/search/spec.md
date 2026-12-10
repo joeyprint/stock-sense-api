@@ -7,10 +7,10 @@ Lets the user find an active US stock or ETF by ticker or company name, with the
 ## Requirements
 
 ### Requirement: Search route
-The API SHALL expose `GET /api/v1/search` (behind the API key) and answer `{ data: { items, page, pageSize, total, totalPages } }`. Each item is `{ symbol, name, exchange, type, inWatchlist }`. Data comes from our database only, so there is no `source`.
+The API SHALL expose `GET /api/v1/stocks/search` (behind the API key) and answer `{ data: { items, page, pageSize, total, totalPages } }`. Each item is `{ symbol, name, exchange, type, inWatchlist }`. Data comes from our database only, so there is no `source`.
 
 #### Scenario: Matches found
-- **WHEN** a client calls `GET /api/v1/search?query=nv`
+- **WHEN** a client calls `GET /api/v1/stocks/search?query=nv`
 - **THEN** the API responds 200 with up to 10 items, `page: 1`, `pageSize: 10`, `total` as the number of all matches and `totalPages` as `ceil(total / pageSize)`
 
 #### Scenario: Nothing matches
@@ -21,7 +21,7 @@ The API SHALL expose `GET /api/v1/search` (behind the API key) and answer `{ dat
 `query` SHALL be required and 1 to 50 characters after trimming spaces, matched without regard to case. `page` SHALL be a whole number of at least 1 (default 1). `pageSize` SHALL be a whole number from 1 to 50 (default 10). Any bad parameter answers 400 `INVALID_PARAMETER` listing every bad field.
 
 #### Scenario: Missing query and bad page size
-- **WHEN** a client calls `GET /api/v1/search?pageSize=abc`
+- **WHEN** a client calls `GET /api/v1/stocks/search?pageSize=abc`
 - **THEN** the API responds 400 `INVALID_PARAMETER` with `details` `[{"field":"query","reason":"REQUIRED"},{"field":"pageSize","reason":"NOT_A_NUMBER"}]`
 
 #### Scenario: Out of range
