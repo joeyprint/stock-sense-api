@@ -12,8 +12,8 @@ One commit per numbered group, each shown for review before committing.
 
 ## 3. Intraday bars (commit 2)
 
-- [ ] 3.1 Add `Alpaca.IntradayBars(ctx, symbol, timeframe, start, end)` (`feed=sip`, follows `next_page_token`); verify an `httptest` test for the query sent and pagination
-- [ ] 3.2 Add the `1H` and `1D` window selection (Decision 2); verify unit tests for after-hours, overnight, weekend, holiday and a day with no pre-market bars
+- [x] 3.1 Add `Alpaca.IntradayBars(ctx, symbol, timeframe, start, end)` (`feed=sip`, follows `next_page_token`); verify an `httptest` test for the query sent and pagination
+- [x] 3.2 Add the `1H` and `1D` window selection (Decision 2); verify unit tests for after-hours, overnight, weekend, holiday and a day with no pre-market bars
 
 ## 4. Candles route (commit 3)
 

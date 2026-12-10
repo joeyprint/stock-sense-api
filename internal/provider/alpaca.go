@@ -58,12 +58,23 @@ type Bar struct {
 // it is sent as a full time because an end date of today is refused with 403.
 // shortcut: no rate limiter, ~28 sequential requests per run; B6 adds the token bucket.
 func (client *Alpaca) DailyBars(ctx context.Context, symbols []string, start, end time.Time) (map[string][]Bar, error) {
+	return client.bars(ctx, symbols, "1Day", start, end)
+}
+
+// IntradayBars returns one symbol's SIP bars of timeframe ("1Min", "5Min") from start to end, oldest first,
+// in every session. Same rules as DailyBars: data API client, end at least 15 minutes old.
+func (client *Alpaca) IntradayBars(ctx context.Context, symbol, timeframe string, start, end time.Time) ([]Bar, error) {
+	barsBySymbol, err := client.bars(ctx, []string{symbol}, timeframe, start, end)
+	return barsBySymbol[symbol], err
+}
+
+func (client *Alpaca) bars(ctx context.Context, symbols []string, timeframe string, start, end time.Time) (map[string][]Bar, error) {
 	barsBySymbol := map[string][]Bar{}
 	pageToken := ""
 	for {
 		params := url.Values{
 			"symbols":    {strings.Join(symbols, ",")},
-			"timeframe":  {"1Day"},
+			"timeframe":  {timeframe},
 			"feed":       {"sip"},
 			"adjustment": {"raw"},
 			"limit":      {"10000"},

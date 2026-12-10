@@ -151,3 +151,27 @@ func TestAlpacaClock(t *testing.T) {
 		t.Fatalf("clock = %+v", clock)
 	}
 }
+
+func TestAlpacaIntradayBars(t *testing.T) {
+	start := time.Date(2026, 12, 5, 9, 0, 0, 0, time.UTC)
+	end := time.Date(2026, 12, 10, 15, 17, 0, 0, time.UTC)
+	fakeAlpaca := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		query := r.URL.Query()
+		want := map[string]string{"symbols": "NVDA", "timeframe": "5Min", "feed": "sip", "start": "2026-12-05T09:00:00Z", "end": "2026-12-10T15:17:00Z"}
+		for name, value := range want {
+			if query.Get(name) != value {
+				t.Errorf("%s = %q, want %q", name, query.Get(name), value)
+			}
+		}
+		_, _ = w.Write([]byte(`{"bars":{"NVDA":[{"t":"2026-12-10T15:05:00Z","o":128,"h":129,"l":127.5,"c":128.6,"v":5000},{"t":"2026-12-10T15:10:00Z","o":128.6,"h":128.9,"l":128.4,"c":128.7,"v":4200}]},"next_page_token":null}`))
+	}))
+	defer fakeAlpaca.Close()
+
+	bars, err := NewAlpaca(fakeAlpaca.URL, "id", "secret").IntradayBars(context.Background(), "NVDA", "5Min", start, end)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(bars) != 2 || bars[1].Open != 128.6 || bars[1].High != 128.9 || bars[1].Low != 128.4 || bars[1].Close != 128.7 || bars[1].Volume != 4200 {
+		t.Fatalf("bars = %+v", bars)
+	}
+}
