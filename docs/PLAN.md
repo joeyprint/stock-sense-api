@@ -16,8 +16,8 @@ Data flow: Alpaca + Finnhub → Go service (sync, cache, rate limit) → Postgre
 | B1 | Daily sync of all active US equities from Alpaca `/v2/assets?status=active&asset_class=us_equity` at 05:30 Bangkok; upsert into `symbols`; mark missing ones inactive (never delete); ETF flag comes from the Finnhub profile in B3; OTC excluded (no SIP prices) | M | ~13k active symbols (OTC excluded); rerun is idempotent |
 | B2 | Error format first (UPPER_SNAKE_CASE codes, `details`, `X-Request-Id`). Search API with pg_trgm. Rank: exact ticker → ticker prefix → name prefix → similar name, then by 20-day average dollar volume. Return `inWatchlist`. Paged with `page` / `pageSize` (default 10, max 50) | M | "nv" returns NVDA first, under 100 ms |
 | B3 | Stock details: Finnhub `/stock/profile2` cached 7 days in `company_profiles`; latest price from the newest SIP 1-minute bar at least 15 minutes old (any session); 2 years of daily bars on first view; % change for 1D/1M/6M/1Y/YTD from `daily_bars`; market status from Alpaca clock | M | `GET /stocks/NVDA` returns everything in one call; serves last stored data with `delayed: true` if a provider is down |
-| B4 | Candles: backfill 2 years of SIP daily bars on watchlist add (first view is in B3); update after US close; 1H/1D ranges use 1- or 5-minute SIP bars ending 15 minutes ago, cached 60 s (not stored); 1M–YTD from `daily_bars`; times as UNIX seconds for Lightweight Charts | L | every range works, no duplicate or missing bars, stays within rate limits |
-| B5 | Watchlist CRUD + reorder by symbol (adding twice is not an error); X-API-Key auth for now | S | add, remove, reorder persist across restarts |
+| B4 | Candles: 1H = 1-minute and 1D = 5-minute SIP bars (04:00–20:00 New York) ending 15 minutes ago, cached 60 s (not stored); 1M–YTD from `daily_bars`; `update-daily-bars` job after US close; `delayed` follows trading in any session; times as UNIX seconds for Lightweight Charts | L | every range works, no duplicate or missing bars, stays within rate limits |
+| B5 | Watchlist CRUD + reorder by symbol (adding twice is not an error); backfill 2 years of daily bars on add (moved from B4); X-API-Key auth for now | S | add, remove, reorder persist across restarts |
 | B6 | `GET /quotes?symbols=` via one multi-symbol SIP bars request (15 min delayed, follow `next_page_token`) + 1-month sparkline; token-bucket limiter per provider with 429 retry; structured logs; OpenAPI spec; deploy | M | 20-symbol watchlist loads in one call under 500 ms; OpenAPI ready for FE |
 
 ## Backend progress
@@ -69,16 +69,19 @@ Every step that adds a route also ends with: `openapi.yaml` updated, Bruno reque
 - [x] `GET /api/v1/stocks/{symbol}` + tests
 - [x] Done when: `GET /stocks/NVDA` returns everything in one call; SPY and TQQQ come back as etf
 
-### B4 Candles · `todo`
-- [ ] SIP daily bars backfill (2 years) on watchlist add (first view is done in B3)
-- [ ] `update-daily-bars` job after US close
-- [ ] 1H/1D ranges: SIP 1- or 5-minute bars ending 15 minutes ago, cached 60 s, not stored
+### B4 Candles · `in progress`
+- [x] Request/response confirmed with the user (10 Dec 2026): `range` enum, `intervalMinutes` integer, 1D = 04:00–20:00 New York
+- [ ] `delayed` true while trading in any session (newest SIP minute bar ≤ 20 min old), on details too
+- [ ] 1H (1-minute) and 1D (5-minute) SIP bars, cached 60 s, not stored; last good result on Alpaca failure, else 503
+- [ ] 1M/6M/1Y/YTD from `daily_bars`, first bar = the `changes` reference
 - [ ] `GET /api/v1/stocks/{symbol}/candles?range=` with UNIX-second times + tests
+- [ ] `update-daily-bars` job for every symbol with stored bars, 100 per Alpaca call
 - [ ] Done when: every range works, no duplicate or missing bars, within rate limits
 
 ### B5 Watchlist · `todo`
 - [x] `watchlist_items` table (in migration 00001)
 - [ ] `GET` / `POST` / `DELETE /api/v1/watchlist`, adding twice is not an error
+- [ ] Backfill 2 years of SIP daily bars when a symbol is added (moved from B4)
 - [ ] `PATCH /api/v1/watchlist/order`
 - [ ] Tests
 - [ ] Done when: add, remove, reorder persist across restarts
@@ -89,7 +92,7 @@ Every step that adds a route also ends with: `openapi.yaml` updated, Bruno reque
 - [x] Structured request logs (slog JSON)
 - [ ] OpenAPI covers every route
 - [ ] Deploy (needs the host decision)
-- [ ] Schedule `sync-symbols` then `update-dollar-volume` daily at 05:30 Bangkok (moved from B1/B2)
+- [ ] Schedule `sync-symbols`, `update-dollar-volume` and `update-daily-bars` daily at 05:30 Bangkok (moved from B1/B2/B4)
 - [ ] Done when: 20-symbol watchlist loads in one call under 500 ms
 
 ## API
@@ -114,7 +117,7 @@ Envelope: `{ data }`; errors `{ error: { code, message, details?, requestId, tim
 | F0 | Next.js App Router + TS + Tailwind + lucide; tokens from the hi-fi (7 palettes 50–900, 7 type levels, 8dp spacing, Lato + Chakra Petch); OpenAPI types; TanStack Query | S |
 | F1 | Base components: Button, Chip, Card, Input, Segmented, Bottom sheet, TopBar, TabBar, Navbar; loading/empty/error states | M |
 | F2 | Search: mobile sheet, desktop navbar field, 250 ms debounce, recent searches, optimistic star | M |
-| F3 | Stock details: price header, Lightweight Charts candles + volume, ranges 1H–YTD, company info, star; Indicator button UI only | L |
+| F3 | Stock details: price header, Lightweight Charts candles + volume, ranges 1H–YTD, company info, star; Indicator button UI only; shade pre-market and after-hours on the 1D chart (explained later in the Indicator Helper) | L |
 | F4 | Watchlist on Overview: sparkline, price, ▲▼ change, refresh every 60 s while market is open | M |
 | F5 | PWA manifest, Bangkok time, "SIP, 15 min delayed" label while the market is open, contrast and 48 px targets | S |
 
