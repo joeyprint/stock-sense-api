@@ -24,7 +24,7 @@ Data flow: Alpaca + Finnhub → Go service (sync, cache, rate limit) → Postgre
 
 Status: `todo` · `in progress` · `done`. Tick a box when its subtask is merged; a step is `done` when every box is ticked, including its "done when" check.
 **Before building any endpoint, its request and response (params, body, example JSON, status and error codes) go to Joey for review; code starts only after approval.**
-Every step that adds a route also ends with: `openapi.yaml` updated, Bruno request in `StockSense/<feature>/`, OpenSpec change archived.
+Every step that adds a route also ends with: `openapi.yaml` updated, Bruno request in `StockSense/<group>/`, OpenSpec change archived.
 
 ### B0 Project setup · `done`
 - [x] Go module and layout: `cmd/api`, `cmd/worker`, `cmd/migrate`, `internal/*`
@@ -72,9 +72,9 @@ Every step that adds a route also ends with: `openapi.yaml` updated, Bruno reque
 ### B4 Candles · `in progress`
 - [x] Request/response confirmed with the user (10 Dec 2026): `range` enum, `intervalMinutes` integer, 1D = 04:00–20:00 New York
 - [x] `delayed` true while trading in any session (newest SIP minute bar ≤ 20 min old), on details too
-- [ ] 1H (1-minute) and 1D (5-minute) SIP bars, cached 60 s, not stored; last good result on Alpaca failure, else 503
-- [ ] 1M/6M/1Y/YTD from `daily_bars`, first bar = the `changes` reference
-- [ ] `GET /api/v1/stocks/{symbol}/candles?range=` with UNIX-second times + tests
+- [x] 1H (1-minute) and 1D (5-minute) SIP bars, cached 60 s, not stored; last good result on Alpaca failure, else 503
+- [x] 1M/6M/1Y/YTD from `daily_bars`, first bar = the `changes` reference
+- [x] `GET /api/v1/stocks/{symbol}/candles?range=` with UNIX-second times + tests
 - [ ] `update-daily-bars` job for every symbol with stored bars, 100 per Alpaca call
 - [ ] Done when: every range works, no duplicate or missing bars, within rate limits
 
@@ -94,6 +94,24 @@ Every step that adds a route also ends with: `openapi.yaml` updated, Bruno reque
 - [ ] Deploy (needs the host decision)
 - [ ] Schedule `sync-symbols`, `update-dollar-volume` and `update-daily-bars` daily at 05:30 Bangkok (moved from B1/B2/B4)
 - [ ] Done when: 20-symbol watchlist loads in one call under 500 ms
+
+## Live checks to run later
+
+Things tests cover but real data has not shown yet. Thai times are for US winter (EST, until 13 Mar 2027); from 14 Mar 2027 (US daylight saving) they are one hour earlier. Ask Claude to run one when its window comes.
+
+| # | Check | When (Thai time) | Needs |
+|---|---|---|---|
+| 1 | `delayed: true` during after-hours with the market clock closed | 04:15–08:00, Tue–Sat | B4 round 1 (done) |
+| 2 | `delayed: true` during overnight trading | 09:15–15:45, Mon–Fri | B4 round 1 (done) |
+| 3 | `delayed: false` on the weekend (no trading since Friday 20:00 New York) | Sat 08:20 – Mon 08:00 | B4 round 1 (done) |
+| 4 | `1D` candles start a new day at pre-market (first bar 04:00 New York) | 16:15–21:30, Mon–Fri | B4 round 3 (done) |
+| 5 | `1D` candles during overnight show the previous day 04:00–20:00 only | 09:15–15:45, Mon–Fri | B4 round 3 (done) |
+| 6 | `1H` candles during after-hours and overnight | 04:15–08:00 or 09:15–15:45 | B4 round 3 (done) |
+| 7 | Half-day session: `1D` on the 13:00 New York early close | after 25 Dec 2026 01:15 (24 Dec New York, confirmed on the Alpaca calendar); later ones: check `/v2/calendar` | B4 round 3 (done) |
+| 8 | `update-daily-bars` rewrites the previous day's volume on the next run | two mornings in a row after the job is scheduled | B4 round 4, B6 schedule |
+| 9 | Finnhub 429 (more than 60 new symbols a minute): stored profile served, `profile: null` otherwise | any time | best after the B6 rate limiter |
+| 10 | Swagger UI at `/swagger` looks right in a browser | any time | Chrome extension connected |
+| 11 | Search "nvidea" stays under 100 ms as `symbols` grows | after each `sync-symbols` growth | none |
 
 ## API
 

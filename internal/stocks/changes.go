@@ -50,27 +50,39 @@ func monthsBack(date time.Time, months int) time.Time {
 	return earlier
 }
 
+// rangeCutoff is where a daily range starts: its reference close is the newest close dated before
+// the cutoff (on or before the same date 1, 6 or 12 months earlier; for YTD the previous year's last close).
+// Changes and candles share it so the chart starts where the % change is measured.
+func rangeCutoff(rangeName string, sessionDate time.Time) time.Time {
+	switch rangeName {
+	case "1M":
+		return monthsBack(sessionDate, 1).AddDate(0, 0, 1)
+	case "6M":
+		return monthsBack(sessionDate, 6).AddDate(0, 0, 1)
+	case "1Y":
+		return monthsBack(sessionDate, 12).AddDate(0, 0, 1)
+	default: // YTD
+		return time.Date(sessionDate.Year(), 1, 1, 0, 0, 0, 0, time.UTC)
+	}
+}
+
 // rangeChanges lists 1D, 1M, 6M, 1Y and YTD for last, measured on sessionDate (a civil date).
 func rangeChanges(closes []queries.DailyClosesSinceRow, last float64, previousClose *float64, sessionDate time.Time) []Change {
-	onOrBefore := func(date time.Time) *float64 {
-		if close, found := closeBefore(closes, date.AddDate(0, 0, 1)); found {
+	reference := func(rangeName string) *float64 {
+		if close, found := closeBefore(closes, rangeCutoff(rangeName, sessionDate)); found {
 			return &close
 		}
 		return nil
-	}
-	var yearEnd *float64
-	if close, found := closeBefore(closes, time.Date(sessionDate.Year(), 1, 1, 0, 0, 0, 0, time.UTC)); found {
-		yearEnd = &close
 	}
 	references := []struct {
 		name      string
 		reference *float64
 	}{
 		{"1D", previousClose},
-		{"1M", onOrBefore(monthsBack(sessionDate, 1))},
-		{"6M", onOrBefore(monthsBack(sessionDate, 6))},
-		{"1Y", onOrBefore(monthsBack(sessionDate, 12))},
-		{"YTD", yearEnd},
+		{"1M", reference("1M")},
+		{"6M", reference("6M")},
+		{"1Y", reference("1Y")},
+		{"YTD", reference("YTD")},
 	}
 	changes := make([]Change, len(references))
 	for index, item := range references {

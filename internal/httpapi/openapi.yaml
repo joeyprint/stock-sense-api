@@ -179,6 +179,82 @@ paths:
                 error: { code: RESOURCE_NOT_FOUND, message: no active symbol ZZZZ, requestId: 3f0c9a52-6b1d-4c8e-9a41-2f8e5c7d1b90, timestamp: "2026-12-09T06:00:00Z" }
         "500":
           $ref: "#/components/responses/InternalError"
+  /api/v1/stocks/{symbol}/candles:
+    get:
+      tags: [stocks]
+      summary: Candlestick bars for one chart range
+      description: |
+        `1H`: 1-minute SIP bars, the 60 minutes ending at the newest bar (any session, overnight included).
+        `1D`: 5-minute SIP bars from 04:00 to 20:00 New York (pre-market, regular, after-hours) of the latest day with bars;
+        overnight bars are left out, so after 20:00 and on weekends it shows the last full day.
+        `1M`, `6M`, `1Y`, `YTD`: stored daily bars, starting at the bar the matching `changes` entry of the details route is measured from.
+        Intraday results are reused 60 s and never stored. When Alpaca fails, `1H`/`1D` serve the last result fetched with
+        `delayed: true` (503 if there is none) and daily ranges serve stored bars with `delayed: true`.
+        Bars are SIP data at least 15 minutes old; times are UNIX seconds for TradingView Lightweight Charts.
+      parameters:
+        - name: symbol
+          in: path
+          required: true
+          description: Ticker, any case; 1-10 characters of A-Z or `.`
+          schema: { type: string, pattern: "^[A-Za-z.]{1,10}$", example: NVDA }
+        - name: range
+          in: query
+          required: true
+          description: Chart range, exact case
+          schema: { type: string, enum: [1H, 1D, 1M, 6M, 1Y, YTD], example: 1D }
+      responses:
+        "200":
+          description: The bars for the range
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/RequestId" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CandlesEnvelope" }
+              example:
+                data:
+                  symbol: NVDA
+                  range: 1D
+                  intervalMinutes: 5
+                  bars:
+                    - { time: 1796806800, open: 129.1, high: 129.4, low: 128.9, close: 129.2, volume: 182340 }
+                    - { time: 1796807100, open: 129.2, high: 129.3, low: 128.7, close: 128.8, volume: 95120 }
+                  source: { provider: alpaca, asOfTime: "2026-12-10T00:55:00Z", delayed: false }
+        "400":
+          description: Missing or unknown range, or a malformed symbol; every bad field is listed
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/RequestId" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              example:
+                error:
+                  code: INVALID_PARAMETER
+                  message: range must be one of 1H, 1D, 1M, 6M, 1Y, YTD
+                  details: [{ field: range, reason: OUT_OF_RANGE }]
+                  requestId: 3f0c9a52-6b1d-4c8e-9a41-2f8e5c7d1b90
+                  timestamp: "2026-12-10T06:00:00Z"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: No active symbol with that ticker
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/RequestId" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              example:
+                error: { code: RESOURCE_NOT_FOUND, message: no active symbol ZZZZ, requestId: 3f0c9a52-6b1d-4c8e-9a41-2f8e5c7d1b90, timestamp: "2026-12-10T06:00:00Z" }
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          description: Alpaca failed for `1H`/`1D` and no earlier result is cached
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/RequestId" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              example:
+                error: { code: SERVICE_UNAVAILABLE, message: price data is unavailable right now; try again in a minute, requestId: 3f0c9a52-6b1d-4c8e-9a41-2f8e5c7d1b90, timestamp: "2026-12-10T06:00:00Z" }
 components:
   securitySchemes:
     ApiKey:
@@ -309,13 +385,38 @@ components:
                 isOpen: { type: boolean }
                 nextOpen: { type: string, format: date-time }
                 nextClose: { type: string, format: date-time }
-            source:
-              type: object
-              required: [provider, asOfTime, delayed]
-              properties:
-                provider: { type: string, enum: [alpaca] }
-                asOfTime: { type: string, format: date-time, nullable: true, description: The price time }
-                delayed: { type: boolean, description: "SIP data is always at least 15 minutes old. True while trading is active in any session (pre-market, regular, after-hours or overnight: the newest SIP minute bar is at most 20 minutes old), so the real price may differ; also true when stored data is served because Alpaca failed. False when nothing has traded since, so the shown price still matches the market." }
+            source: { $ref: "#/components/schemas/Source" }
+    CandlesEnvelope:
+      type: object
+      properties:
+        data:
+          type: object
+          required: [symbol, range, intervalMinutes, bars, source]
+          properties:
+            symbol: { type: string, example: NVDA }
+            range: { type: string, enum: [1H, 1D, 1M, 6M, 1Y, YTD] }
+            intervalMinutes: { type: integer, enum: [1, 5, 1440], description: "Minutes per bar: 1 for 1H, 5 for 1D, 1440 for one trading day (1M-YTD)" }
+            bars:
+              type: array
+              description: Oldest first, no two bars with the same time; empty when nothing traded in the range
+              items:
+                type: object
+                required: [time, open, high, low, close, volume]
+                properties:
+                  time: { type: integer, format: int64, description: "UNIX seconds: bar start (UTC), or 00:00 UTC of the trading date for daily bars" }
+                  open: { type: number }
+                  high: { type: number }
+                  low: { type: number }
+                  close: { type: number }
+                  volume: { type: integer, format: int64 }
+            source: { $ref: "#/components/schemas/Source" }
+    Source:
+      type: object
+      required: [provider, asOfTime, delayed]
+      properties:
+        provider: { type: string, enum: [alpaca] }
+        asOfTime: { type: string, format: date-time, nullable: true, description: "Time of the newest data: the price bar, or the newest candle; null when there is none" }
+        delayed: { type: boolean, description: "SIP data is always at least 15 minutes old. True while trading is active in any session (pre-market, regular, after-hours or overnight: the newest SIP minute bar is at most 20 minutes old), so the real price may differ; also true when stored or earlier data is served because Alpaca failed. False when nothing has traded since, so the shown price still matches the market." }
     FieldError:
       type: object
       required: [field, reason]

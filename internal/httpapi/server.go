@@ -41,6 +41,7 @@ func (server *Server) Handler() http.Handler {
 	})
 	api.HandleFunc("GET /api/v1/stocks/search", server.searchSymbols)
 	api.HandleFunc("GET /api/v1/stocks/{symbol}", server.stockDetails)
+	api.HandleFunc("GET /api/v1/stocks/{symbol}/candles", server.stockCandles)
 	api.HandleFunc("/api/", notFound)
 	// B4–B6 routes go here:
 	//   GET    /api/v1/stocks/{symbol}/candles?range=

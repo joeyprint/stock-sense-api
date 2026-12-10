@@ -34,3 +34,7 @@ SELECT symbols.symbol, symbols.name, symbols.exchange, symbols.type,
        EXISTS (SELECT 1 FROM watchlist_items WHERE watchlist_items.symbol = symbols.symbol) AS in_watchlist
 FROM symbols
 WHERE symbols.symbol = @symbol AND symbols.active;
+
+-- name: DailyBarsSince :many
+SELECT date, open::float8 AS open, high::float8 AS high, low::float8 AS low, close::float8 AS close, volume
+FROM daily_bars WHERE symbol = @symbol AND date >= @since ORDER BY date;

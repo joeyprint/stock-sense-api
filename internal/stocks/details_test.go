@@ -16,6 +16,26 @@ type fakeMinuteBars struct {
 	found bool
 	err   error
 	calls int
+
+	intraday      map[string][]provider.Bar // by timeframe
+	intradayErr   error
+	intradayCalls int
+	gotStart      time.Time
+}
+
+func (fake *fakeMinuteBars) IntradayBars(_ context.Context, _ string, timeframe string, start, end time.Time) ([]provider.Bar, error) {
+	fake.intradayCalls++
+	fake.gotStart = start
+	if fake.intradayErr != nil {
+		return nil, fake.intradayErr
+	}
+	var bars []provider.Bar
+	for _, bar := range fake.intraday[timeframe] {
+		if !bar.Time.Before(start) && !bar.Time.After(end) {
+			bars = append(bars, bar)
+		}
+	}
+	return bars, nil
 }
 
 func (fake *fakeMinuteBars) LatestMinuteBar(context.Context, string, time.Time) (provider.Bar, bool, error) {

@@ -18,9 +18,16 @@ import (
 
 type fakeDetailer struct {
 	details      stocks.Details
+	candles      stocks.Candles
 	providerErrs []error
 	err          error
 	gotSymbol    string
+	gotRange     string
+}
+
+func (fake *fakeDetailer) Candles(_ context.Context, symbol, rangeName string) (stocks.Candles, []error, error) {
+	fake.gotSymbol, fake.gotRange = symbol, rangeName
+	return fake.candles, fake.providerErrs, fake.err
 }
 
 func (fake *fakeDetailer) Details(_ context.Context, symbol string) (stocks.Details, []error, error) {
@@ -111,4 +118,79 @@ func TestStocksSearchAndDetailsRoutes(t *testing.T) {
 	if detailer.gotSymbol != "SEARCH" {
 		t.Fatalf("/stocks/SEARCH: details symbol %q, want SEARCH", detailer.gotSymbol)
 	}
+}
+
+func TestStockCandles(t *testing.T) {
+	asOf := time.Date(2026, 12, 10, 0, 55, 0, 0, time.UTC)
+	detailer := &fakeDetailer{
+		candles: stocks.Candles{Symbol: "NVDA", Range: "1D", IntervalMinutes: 5,
+			Bars:   []stocks.Candle{{Time: 1796806800, Open: 129.1, High: 129.4, Low: 128.9, Close: 129.2, Volume: 182340}},
+			Source: stocks.Source{Provider: "alpaca", AsOfTime: &asOf}},
+		providerErrs: []error{errors.New("alpaca latest bar: status 500")},
+	}
+	var logs bytes.Buffer
+	recorder := get(stocksServer(detailer, &logs), "/api/v1/stocks/nvda/candles?range=1D", nil)
+	want := `{"data":{"symbol":"NVDA","range":"1D","intervalMinutes":5,` +
+		`"bars":[{"time":1796806800,"open":129.1,"high":129.4,"low":128.9,"close":129.2,"volume":182340}],` +
+		`"source":{"provider":"alpaca","asOfTime":"2026-12-10T00:55:00Z","delayed":false}}}`
+	if recorder.Code != http.StatusOK || strings.TrimSpace(recorder.Body.String()) != want {
+		t.Fatalf("%d %s\nwant %s", recorder.Code, recorder.Body, want)
+	}
+	if detailer.gotSymbol != "NVDA" || detailer.gotRange != "1D" || !strings.Contains(logs.String(), "status 500") {
+		t.Fatalf("symbol %q range %q logs %s", detailer.gotSymbol, detailer.gotRange, logs.String())
+	}
+}
+
+func TestStockCandlesErrors(t *testing.T) {
+	for _, testCase := range []struct {
+		path string
+		want []FieldError
+	}{
+		{"/api/v1/stocks/NVDA/candles", []FieldError{{"range", ReasonRequired}}},
+		{"/api/v1/stocks/NVDA/candles?range=2W", []FieldError{{"range", ReasonOutOfRange}}},
+		{"/api/v1/stocks/NVDA/candles?range=1d", []FieldError{{"range", ReasonOutOfRange}}},
+		{"/api/v1/stocks/NV$A/candles?range=5Y", []FieldError{{"symbol", ReasonInvalidFormat}, {"range", ReasonOutOfRange}}},
+	} {
+		t.Run(testCase.path, func(t *testing.T) {
+			detailer := &fakeDetailer{}
+			recorder := get(stocksServer(detailer, io.Discard), testCase.path, nil)
+			var body struct {
+				Error struct {
+					Code    string       `json:"code"`
+					Details []FieldError `json:"details"`
+				} `json:"error"`
+			}
+			_ = json.Unmarshal(recorder.Body.Bytes(), &body)
+			if recorder.Code != http.StatusBadRequest || body.Error.Code != CodeInvalidParameter || !slices.Equal(body.Error.Details, testCase.want) {
+				t.Fatalf("%d %s, want details %v", recorder.Code, recorder.Body, testCase.want)
+			}
+			if detailer.gotRange != "" {
+				t.Fatal("candles were loaded despite bad parameters")
+			}
+		})
+	}
+
+	t.Run("unknown symbol", func(t *testing.T) {
+		recorder := get(stocksServer(&fakeDetailer{err: stocks.ErrSymbolNotFound}, io.Discard), "/api/v1/stocks/ZZZZ/candles?range=1M", nil)
+		assertError(t, recorder, http.StatusNotFound, CodeResourceNotFound)
+	})
+
+	t.Run("Alpaca down with nothing cached", func(t *testing.T) {
+		var logs bytes.Buffer
+		detailer := &fakeDetailer{err: stocks.ErrCandlesUnavailable, providerErrs: []error{errors.New("alpaca bars: status 503")}}
+		recorder := get(stocksServer(detailer, &logs), "/api/v1/stocks/NVDA/candles?range=1H", nil)
+		assertError(t, recorder, http.StatusServiceUnavailable, CodeServiceUnavailable)
+		if strings.Contains(recorder.Body.String(), "alpaca") || !strings.Contains(logs.String(), "status 503") {
+			t.Fatalf("cause must be logged, not returned: body %s", recorder.Body)
+		}
+	})
+
+	t.Run("database failure", func(t *testing.T) {
+		var logs bytes.Buffer
+		recorder := get(stocksServer(&fakeDetailer{err: errors.New("pq: relation daily_bars does not exist")}, &logs), "/api/v1/stocks/NVDA/candles?range=1M", nil)
+		assertError(t, recorder, http.StatusInternalServerError, CodeInternalError)
+		if strings.Contains(recorder.Body.String(), "daily_bars") || !strings.Contains(logs.String(), "daily_bars") {
+			t.Fatalf("cause must be logged, not returned: body %s", recorder.Body)
+		}
+	})
 }

@@ -63,6 +63,7 @@ type Source struct {
 // MinuteBarSource and ClockSource are the Alpaca calls Details needs; tests pass fakes.
 type MinuteBarSource interface {
 	LatestMinuteBar(ctx context.Context, symbol string, end time.Time) (provider.Bar, bool, error)
+	IntradayBars(ctx context.Context, symbol, timeframe string, start, end time.Time) ([]provider.Bar, error)
 }
 
 type ClockSource interface {
@@ -86,6 +87,7 @@ type Service struct {
 	latestBars    expiringCache[minuteBar]
 	clocks        expiringCache[provider.MarketClock]
 	barsRefreshed expiringCache[struct{}]
+	intraday      expiringCache[Candles]
 }
 
 func NewService(db queries.DBTX, profiles ProfileSource, dailyBars DailyBarSource, minuteBars MinuteBarSource, clock ClockSource) *Service {
@@ -110,17 +112,11 @@ func (service *Service) Details(ctx context.Context, symbol string) (details Det
 	if err != nil {
 		return Details{}, nil, err
 	}
-	var alpacaErrs []error
-	if _, refreshed := service.barsRefreshed.get(symbol, now); !refreshed {
-		alpacaErr, err := RefreshDailyBars(ctx, service.db, service.dailyBars, symbol, now)
-		if err != nil {
-			return Details{}, nil, err
-		}
-		if alpacaErr == nil {
-			service.barsRefreshed.put(symbol, struct{}{}, now)
-		}
-		alpacaErrs = appendErr(alpacaErrs, alpacaErr)
+	alpacaErr, err := service.refreshDailyBars(ctx, symbol, now)
+	if err != nil {
+		return Details{}, nil, err
 	}
+	alpacaErrs := appendErr(nil, alpacaErr)
 	latest, alpacaErr := service.latestBar(ctx, symbol, now)
 	alpacaErrs = appendErr(alpacaErrs, alpacaErr)
 	clock, alpacaErr := service.marketClock(ctx, now)
@@ -178,6 +174,18 @@ const activeTradingWindow = 20 * time.Minute
 
 func tradingActive(latest *minuteBar, now time.Time) bool {
 	return latest != nil && latest.found && now.Sub(latest.bar.Time) <= activeTradingWindow
+}
+
+// refreshDailyBars tops up stored daily bars at most once a minute per symbol (details and candles share it).
+func (service *Service) refreshDailyBars(ctx context.Context, symbol string, now time.Time) (providerErr, err error) {
+	if _, refreshed := service.barsRefreshed.get(symbol, now); refreshed {
+		return nil, nil
+	}
+	providerErr, err = RefreshDailyBars(ctx, service.db, service.dailyBars, symbol, now)
+	if err == nil && providerErr == nil {
+		service.barsRefreshed.put(symbol, struct{}{}, now)
+	}
+	return providerErr, err
 }
 
 func (service *Service) latestBar(ctx context.Context, symbol string, now time.Time) (*minuteBar, error) {
@@ -254,6 +262,14 @@ func (cache *expiringCache[V]) get(key string, now time.Time) (V, bool) {
 		return zero, false
 	}
 	return entry.value, true
+}
+
+// last returns the newest value stored under key whatever its age (the fallback when a provider fails).
+func (cache *expiringCache[V]) last(key string) (V, bool) {
+	cache.mu.Lock()
+	defer cache.mu.Unlock()
+	entry, found := cache.entries[key]
+	return entry.value, found
 }
 
 func (cache *expiringCache[V]) put(key string, value V, now time.Time) {

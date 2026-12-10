@@ -119,7 +119,7 @@ Contributions, issues and feature requests are welcome!<br />The current step an
 - New env variable → add it to `.env.example` (empty value) and tell the team.
 - Database queries → write SQL in `internal/store/queries/<feature>.sql` and run `make generate` ([sqlc](https://sqlc.dev)); commit the generated `.sql.go` files. Don't hand-edit them.
 - Schema change → **a new goose file with the next number** in `internal/store/migrations`. Never edit a migration that has already run. If two people pick the same number, whoever merges second renumbers theirs before merging.
-- New or changed route → update `internal/httpapi/openapi.yaml` and the Bruno collection (`StockSense/<feature>/` in [bruno-workspace](https://github.com/joeyprint/bruno-workspace)) in the same PR.
+- New or changed route → update `internal/httpapi/openapi.yaml` and the Bruno collection (`StockSense/<group>/` in [bruno-workspace](https://github.com/joeyprint/bruno-workspace), one folder per path segment after `/api/v1/`) in the same PR.
 - Specs use [OpenSpec](https://github.com/Fission-AI/OpenSpec) (`npm i -g @fission-ai/openspec`): `openspec/specs/<feature>/spec.md` describes current behavior; each plan step goes through `/openspec-propose` → `/openspec-apply-change` → `/openspec-archive-change`.
 - Every response uses the envelope in `internal/httpapi/respond.go`; every provider call goes through `internal/provider` (rate limited).
 - One branch per task; `make lint test` must pass before opening a PR, and CI must be green.

@@ -17,9 +17,9 @@ One commit per numbered group, each shown for review before committing.
 
 ## 4. Candles route (commit 3)
 
-- [ ] 4.1 Add `DailyBarsSince` query and the daily-range selection (Decision 3); verify DB tests: first bar equals the `changes` reference, `time` at 00:00 UTC, YTD in January, a new listing with few bars
-- [ ] 4.2 Add `GET /api/v1/stocks/{symbol}/candles` with the 60 s cache and fallback (Decision 5); verify handler and service tests for 400 `REQUIRED` / `OUT_OF_RANGE` / `INVALID_FORMAT`, 404, each range, cache reuse, Alpaca down with and without an earlier result (503)
-- [ ] 4.3 Update `openapi.yaml` (route, `CandlesEnvelope`, examples) and add Bruno `stocks/getCandles.yml` and `getCandlesInvalid.yml`; verify the spec parses with all refs
+- [x] 4.1 Add `DailyBarsSince` query and the daily-range selection (Decision 3); verify DB tests: first bar equals the `changes` reference, `time` at 00:00 UTC, YTD in January, a new listing with few bars
+- [x] 4.2 Add `GET /api/v1/stocks/{symbol}/candles` with the 60 s cache and fallback (Decision 5); verify handler and service tests for 400 `REQUIRED` / `OUT_OF_RANGE` / `INVALID_FORMAT`, 404, each range, cache reuse, Alpaca down with and without an earlier result (503)
+- [x] 4.3 Update `openapi.yaml` (route, `CandlesEnvelope`, examples) and add Bruno `stocks/getCandles.yml` and `getCandlesInvalid.yml`; verify the spec parses with all refs
 
 ## 5. Daily bar job (commit 4)
 
