@@ -58,16 +58,16 @@ Every step that adds a route also ends with: `openapi.yaml` updated, Bruno reque
 - [x] Tests
 - [x] Done when: "nv" returns NVDA first in 21 ms at the API; "nvidea" finds NVDA (73 ms); "app" returns APP first (8 Dec 2026)
 
-### B3 Stock details · `in progress`
+### B3 Stock details · `done`
 - [x] Request/response confirmed with the user (9 Dec 2026)
-- [ ] Finnhub client `/stock/profile2`; `company_profiles` cached 7 days (also remembers "no profile"); migration 00003
-- [ ] `symbols.type`: stock if Finnhub has a profile, etf if not and the name has ETF/ETN/Fund/Trust or an ETF issuer, else unknown
-- [ ] Latest price from the newest SIP 1-minute bar at least 15 minutes old, any session; Alpaca clock for market status
-- [ ] 2 years of SIP daily bars on first view, topped up on later views (moved from B4)
-- [ ] % change for 1D/1M/6M/1Y/YTD from `daily_bars`
-- [ ] Serve stored data with `delayed: true` when a provider is down
-- [ ] `GET /api/v1/stocks/{symbol}` + tests
-- [ ] Done when: `GET /stocks/NVDA` returns everything in one call; SPY and TQQQ come back as etf
+- [x] Finnhub client `/stock/profile2`; `company_profiles` cached 7 days (also remembers "no profile"); migration 00003
+- [x] `symbols.type`: stock if Finnhub has a profile, etf if not and the name has ETF/ETN/Fund/Trust or an ETF issuer, else unknown
+- [x] Latest price from the newest SIP 1-minute bar at least 15 minutes old, any session; Alpaca clock for market status
+- [x] 2 years of SIP daily bars on first view, topped up on later views (moved from B4)
+- [x] % change for 1D/1M/6M/1Y/YTD from `daily_bars`
+- [x] Serve stored data with `delayed: true` when a provider is down
+- [x] `GET /api/v1/stocks/{symbol}` + tests
+- [x] Done when: `GET /stocks/NVDA` returns everything in one call; SPY and TQQQ come back as etf
 
 ### B4 Candles · `todo`
 - [ ] SIP daily bars backfill (2 years) on watchlist add (first view is done in B3)

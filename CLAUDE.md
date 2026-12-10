@@ -15,7 +15,7 @@ Full plan: docs/PLAN.md (source: the "แผน Phase 1 ข้อมูลหุ
 - `cmd/api` HTTP server, `cmd/worker` scheduled jobs, `cmd/migrate` goose runner
 - `internal/config` env settings · `internal/store` pgx pool + embedded migrations in `internal/store/migrations` · `internal/store/queries` SQL + sqlc-generated Go (`make generate`)
 - `internal/httpapi` routes, middleware, `{data}` / `{error}` envelope
-- `internal/provider` Alpaca + Finnhub clients (to build) · `internal/job` jobs (to build)
+- `internal/provider` Alpaca + Finnhub clients · `internal/job` worker jobs · `internal/stocks` stock details service
 
 ## Rules
 - Name variables so a reader understands them without context (`asset`, `testCase`, `recorder`, not `a`, `c`, `rr`). Only `w`, `r`, `t`, `ctx`, `err` stay short (Go-wide convention). Same for SQL aliases.
@@ -34,4 +34,5 @@ Full plan: docs/PLAN.md (source: the "แผน Phase 1 ข้อมูลหุ
 - B0 done: skeleton, config, Postgres + migration for symbols, company_profiles, daily_bars, watchlist_items, /healthz, X-API-Key middleware, CI.
 - B1 done: `go run ./cmd/worker sync-symbols` (Alpaca `/v2/assets`, OTC excluded).
 - B2 done: error format + `X-Request-Id`; `GET /api/v1/search`; `go run ./cmd/worker update-dollar-volume` ranks results.
-- Next: B3 stock details (Finnhub profile, latest SIP price). DB tests use `storetest.Pool(t)`.
+- B3 done: `GET /api/v1/stocks/{symbol}` (Finnhub profile cached 7 days in `company_profiles`, latest SIP minute bar, Alpaca clock, 1D/1M/6M/1Y/YTD from `daily_bars`, 2-year backfill on first view); logic in `internal/stocks`.
+- Next: B4 candles. DB tests use `storetest.Pool(t)`.

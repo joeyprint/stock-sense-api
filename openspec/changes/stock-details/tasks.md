@@ -25,4 +25,4 @@ One commit per numbered group, each shown for review before committing.
 
 ## 5. Check (commit 4)
 
-- [ ] 5.1 Done when (docs/PLAN.md B3): live `GET /api/v1/stocks/NVDA` returns profile, price, all five changes and market in one call; `SPY` and `TQQQ` come back as `etf` with `profile: null`; a second NVDA call makes no Finnhub call; `make lint test-all` passes; tick B3 in docs/PLAN.md and the artifact `PROG`, set the stocks `EP` to `done:1` matching `openapi.yaml`
+- [x] 5.1 Done when (docs/PLAN.md B3): live `GET /api/v1/stocks/NVDA` returns profile, price, all five changes and market in one call; `SPY` and `TQQQ` come back as `etf` with `profile: null`; a second NVDA call makes no Finnhub call; `make lint test-all` passes; tick B3 in docs/PLAN.md and the artifact `PROG`, set the stocks `EP` to `done:1` matching `openapi.yaml`
