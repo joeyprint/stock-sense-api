@@ -164,3 +164,30 @@ func (q *Queries) WatchlistSymbols(ctx context.Context) ([]string, error) {
 	}
 	return items, nil
 }
+
+const watchlistSymbolsWithoutBars = `-- name: WatchlistSymbolsWithoutBars :many
+SELECT watchlist_items.symbol FROM watchlist_items
+WHERE NOT EXISTS (SELECT 1 FROM daily_bars WHERE daily_bars.symbol = watchlist_items.symbol)
+ORDER BY watchlist_items.symbol
+`
+
+// Watchlist stocks whose backfill on add failed; update-daily-bars fills them in.
+func (q *Queries) WatchlistSymbolsWithoutBars(ctx context.Context) ([]string, error) {
+	rows, err := q.db.Query(ctx, watchlistSymbolsWithoutBars)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var symbol string
+		if err := rows.Scan(&symbol); err != nil {
+			return nil, err
+		}
+		items = append(items, symbol)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}

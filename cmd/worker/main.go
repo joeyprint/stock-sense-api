@@ -94,5 +94,8 @@ func updateDailyBars(ctx context.Context, cfg config.Config, db *store.Store, lo
 		return err
 	}
 	log.Info("update-daily-bars done", "symbols", result.Symbols, "requests", result.Requests, "barsSaved", result.BarsSaved, "withoutBars", result.WithoutBars)
+	if len(result.Unfilled) > 0 {
+		log.Warn("watchlist stocks still have no daily bars; the next run asks again", "symbols", result.Unfilled)
+	}
 	return nil
 }

@@ -18,7 +18,7 @@ One commit per numbered group, each shown for review before committing.
 
 ## 4. Job safety net (commit 3)
 
-- [ ] 4.1 Extend `update-daily-bars` to backfill watchlist stocks with no bars (Decision 5); verify DB tests: such a stock gets 2 years, one with no bars from Alpaca is counted and named in the log, symbols with bars keep their normal start
+- [x] 4.1 Extend `update-daily-bars` to backfill watchlist stocks with no bars (Decision 5); verify DB tests: such a stock gets 2 years, one with no bars from Alpaca is counted and named in the log, symbols with bars keep their normal start
 
 ## 5. Check (commit 4)
 

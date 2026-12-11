@@ -3,6 +3,7 @@ package job
 import (
 	"context"
 	"errors"
+	"reflect"
 	"slices"
 	"testing"
 	"time"
@@ -68,7 +69,7 @@ func TestUpdateDailyBars(t *testing.T) {
 		!source.ends[0].Equal(now.Add(-15*time.Minute)) {
 		t.Fatalf("starts %v ends %v", source.starts, source.ends)
 	}
-	if result != (DailyBarsResult{Symbols: 3, Requests: 2, BarsSaved: 6, WithoutBars: 1}) {
+	if !reflect.DeepEqual(result, DailyBarsResult{Symbols: 3, Requests: 2, BarsSaved: 6, WithoutBars: 1}) {
 		t.Fatalf("result %+v", result)
 	}
 	volumes := storedVolumes(t, db)
@@ -92,4 +93,41 @@ func TestUpdateDailyBars(t *testing.T) {
 			t.Fatalf("err %v, result %+v", err, result)
 		}
 	})
+}
+
+func TestUpdateDailyBarsBackfillsWatchlist(t *testing.T) {
+	ctx := context.Background()
+	db := storetest.Pool(t)
+	// AMD and NEWCO are in the watchlist with no bars (backfill on add failed); NVDA has bars.
+	if _, err := db.Exec(ctx, `WITH listed AS (INSERT INTO symbols (symbol, name, exchange) VALUES
+		('AMD', 'AMD', 'NASDAQ'), ('NEWCO', 'New Co', 'NYSE'), ('NVDA', 'NVIDIA', 'NASDAQ'))
+		INSERT INTO watchlist_items (symbol, position) VALUES ('AMD', 0), ('NEWCO', 1), ('NVDA', 2)`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(ctx, `INSERT INTO daily_bars (symbol, date, open, high, low, close, volume) VALUES ('NVDA', '2026-12-08', 1, 1, 1, 1, 1)`); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Date(2026, 12, 9, 22, 30, 0, 0, time.UTC)
+	source := &fakeBarSource{barsBySymbol: map[string][]provider.Bar{
+		"AMD":  {bar("2024-12-10", 140, 900), bar("2026-12-09", 150, 1000)},
+		"NVDA": {bar("2026-12-09", 128, 400)},
+	}}
+
+	result, err := UpdateDailyBars(ctx, db, source, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(source.batches[0], []string{"AMD", "NEWCO"}) || !slices.Equal(source.batches[1], []string{"NVDA"}) {
+		t.Fatalf("batches %v, want watchlist backfill [AMD NEWCO] then [NVDA]", source.batches)
+	}
+	if !source.starts[0].Equal(time.Date(2024, 12, 9, 0, 0, 0, 0, time.UTC)) || !source.starts[1].Equal(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC)) {
+		t.Fatalf("starts %v, want 2 years back for the backfill and the newest day for NVDA", source.starts)
+	}
+	if !reflect.DeepEqual(result, DailyBarsResult{Symbols: 3, Requests: 2, BarsSaved: 3, WithoutBars: 1, Unfilled: []string{"NEWCO"}}) {
+		t.Fatalf("result %+v", result)
+	}
+	volumes := storedVolumes(t, db)
+	if volumes["AMD 2024-12-10"] != 900 || volumes["AMD 2026-12-09"] != 1000 {
+		t.Fatalf("stored %v: AMD not backfilled", volumes)
+	}
 }

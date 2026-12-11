@@ -33,3 +33,9 @@ SELECT symbol FROM watchlist_items;
 -- name: ReorderWatchlist :exec
 -- @symbols holds every listed symbol once (checked first); position becomes its index.
 UPDATE watchlist_items SET position = array_position(@symbols::text[], symbol) - 1;
+
+-- name: WatchlistSymbolsWithoutBars :many
+-- Watchlist stocks whose backfill on add failed; update-daily-bars fills them in.
+SELECT watchlist_items.symbol FROM watchlist_items
+WHERE NOT EXISTS (SELECT 1 FROM daily_bars WHERE daily_bars.symbol = watchlist_items.symbol)
+ORDER BY watchlist_items.symbol;
