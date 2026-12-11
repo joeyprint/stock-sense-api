@@ -12,23 +12,40 @@ import (
 
 // Watchlister keeps the user's watchlist; tests pass a fake.
 type Watchlister interface {
-	List(ctx context.Context) ([]watchlist.Item, error)
+	List(ctx context.Context, page, pageSize int) (result watchlist.Page, providerErr, err error)
 	Add(ctx context.Context, symbol string) (item watchlist.Item, created bool, providerErr, err error)
 	Remove(ctx context.Context, symbol string) error
-	Reorder(ctx context.Context, symbols []string) ([]watchlist.Item, error)
-}
-
-type watchlistItems struct {
-	Items []watchlist.Item `json:"items"`
+	Reorder(ctx context.Context, symbols []string) (listing watchlist.Listing, providerErr, err error)
 }
 
 func (server *Server) listWatchlist(w http.ResponseWriter, r *http.Request) {
-	items, err := server.watchlist.List(r.Context())
+	params := r.URL.Query()
+	page, pageProblem := wholeNumber(params, "page", 1, 1, 1<<31-1)
+	pageSize, pageSizeProblem := wholeNumber(params, "pageSize", defaultPageSize, 1, maxPageSize)
+	var problems []FieldError
+	for _, problem := range []*FieldError{pageProblem, pageSizeProblem} {
+		if problem != nil {
+			problems = append(problems, *problem)
+		}
+	}
+	if len(problems) > 0 {
+		InvalidParams(w, "page must be 1 or more, pageSize 1-50", problems)
+		return
+	}
+	result, providerErr, err := server.watchlist.List(r.Context(), int(page), int(pageSize))
 	if err != nil {
 		server.internalError(w, "list watchlist", err)
 		return
 	}
-	OK(w, watchlistItems{Items: items})
+	server.warnQuotes(w, providerErr)
+	OK(w, result)
+}
+
+// warnQuotes logs provider failures behind a quoted answer; the answer itself still goes out.
+func (server *Server) warnQuotes(w http.ResponseWriter, providerErr error) {
+	if providerErr != nil {
+		server.log.Warn("watchlist quotes used stored data", "requestId", w.Header().Get(requestIDHeader), "err", providerErr)
+	}
 }
 
 func (server *Server) addToWatchlist(w http.ResponseWriter, r *http.Request) {
@@ -61,7 +78,7 @@ func (server *Server) addToWatchlist(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if providerErr != nil {
-		server.log.Warn("daily bar backfill failed; update-daily-bars will retry", "requestId", w.Header().Get(requestIDHeader), "symbol", symbol, "err", providerErr)
+		server.log.Warn("provider failed while adding; update-daily-bars retries a missing backfill", "requestId", w.Header().Get(requestIDHeader), "symbol", symbol, "err", providerErr)
 	}
 	status := http.StatusOK
 	if created {
@@ -98,7 +115,7 @@ func (server *Server) reorderWatchlist(w http.ResponseWriter, r *http.Request) {
 	for index, symbol := range body.Symbols {
 		body.Symbols[index] = strings.ToUpper(strings.TrimSpace(symbol))
 	}
-	items, err := server.watchlist.Reorder(r.Context(), body.Symbols)
+	listing, providerErr, err := server.watchlist.Reorder(r.Context(), body.Symbols)
 	var mismatch *watchlist.MismatchError
 	if errors.As(err, &mismatch) {
 		InvalidParams(w, mismatch.Error(), []FieldError{{Field: "symbols", Reason: ReasonMismatch}})
@@ -108,5 +125,6 @@ func (server *Server) reorderWatchlist(w http.ResponseWriter, r *http.Request) {
 		server.internalError(w, "reorder watchlist", err)
 		return
 	}
-	OK(w, watchlistItems{Items: items})
+	server.warnQuotes(w, providerErr)
+	OK(w, listing)
 }

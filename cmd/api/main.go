@@ -49,7 +49,7 @@ func run(log *slog.Logger) error {
 
 	httpServer := &http.Server{
 		Addr:              ":" + cfg.Port,
-		Handler:           httpapi.New(db, queries.New(db.Pool), stockDetails, watchlist.NewService(db.Pool, alpacaData), cfg.APIKey, log).Handler(),
+		Handler:           httpapi.New(db, queries.New(db.Pool), stockDetails, watchlist.NewService(db.Pool, alpacaData, stockDetails), cfg.APIKey, log).Handler(),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 	go func() {

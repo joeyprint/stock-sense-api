@@ -14,9 +14,9 @@
 
 ## 4. Watchlist pagination and quote (commit 3)
 
-- [ ] 4.1 `GET /watchlist` pagination with quotes for the page; POST and PATCH answer with quotes; inactive → `quote: null`
-- [ ] 4.2 Tests for paging, bad parameters and quotes
-- [ ] 4.3 Update `internal/httpapi/openapi.yaml` and Bruno `StockSense/watchlist/`
+- [x] 4.1 `GET /watchlist` pagination with quotes for the page; POST and PATCH answer with quotes; inactive → `quote: null`
+- [x] 4.2 Tests for paging, bad parameters and quotes
+- [x] 4.3 Update `internal/httpapi/openapi.yaml` and Bruno `StockSense/watchlist/`
 
 ## 5. Daily command (commit 4)
 

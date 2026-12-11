@@ -25,15 +25,19 @@ type Quote struct {
 func (service *Service) Quotes(ctx context.Context, symbols []string) (quotes map[string]*Quote, source Source, providerErrs []error, err error) {
 	now := service.now()
 	source = Source{Provider: "alpaca"}
-	providerErr, err := service.refreshDailyBarsOf(ctx, symbols, now)
-	if err != nil {
-		return nil, Source{}, nil, err
-	}
-	providerErrs = appendErr(providerErrs, providerErr)
-
 	latest := make([]*minuteBar, len(symbols))
 	var waitGroup sync.WaitGroup
 	var errsMutex sync.Mutex
+	var refreshErr error // the daily top-up runs alongside the minute bars: one Alpaca round trip, not two
+	waitGroup.Go(func() {
+		var providerErr error
+		providerErr, refreshErr = service.refreshDailyBarsOf(ctx, symbols, now)
+		if providerErr != nil {
+			errsMutex.Lock()
+			providerErrs = append(providerErrs, providerErr)
+			errsMutex.Unlock()
+		}
+	})
 	for index, symbol := range symbols {
 		waitGroup.Go(func() {
 			bar, barErr := service.latestBar(ctx, symbol, now)
@@ -49,6 +53,9 @@ func (service *Service) Quotes(ctx context.Context, symbols []string) (quotes ma
 		})
 	}
 	waitGroup.Wait()
+	if refreshErr != nil {
+		return nil, Source{}, nil, refreshErr
+	}
 
 	store := queries.New(service.db)
 	quotes = make(map[string]*Quote, len(symbols))

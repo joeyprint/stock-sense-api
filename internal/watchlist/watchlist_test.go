@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"stock-sense-api/internal/provider"
+	"stock-sense-api/internal/stocks"
 	"stock-sense-api/internal/store/storetest"
 )
 
@@ -31,6 +32,35 @@ func (source *fakeDailyBars) DailyBars(ctx context.Context, symbols []string, st
 	return bars, nil
 }
 
+// fakeQuotes prices every symbol it is asked for at 100 and records what was asked.
+type fakeQuotes struct {
+	asked [][]string
+	err   error
+}
+
+func (fake *fakeQuotes) Quotes(_ context.Context, symbols []string) (map[string]*stocks.Quote, stocks.Source, []error, error) {
+	fake.asked = append(fake.asked, symbols)
+	quotes := map[string]*stocks.Quote{}
+	for _, symbol := range symbols {
+		quotes[symbol] = &stocks.Quote{Last: 100}
+	}
+	var providerErrs []error
+	if fake.err != nil {
+		providerErrs = []error{fake.err}
+	}
+	return quotes, stocks.Source{Provider: "alpaca", Delayed: fake.err != nil}, providerErrs, nil
+}
+
+// list returns every item (one page of the largest size).
+func list(t *testing.T, service *Service) []Item {
+	t.Helper()
+	page, _, err := service.List(context.Background(), 1, MaxItems)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return page.Items
+}
+
 func newTestService(t *testing.T) (*Service, *pgxpool.Pool, *fakeDailyBars) {
 	db := storetest.Pool(t)
 	_, err := db.Exec(context.Background(), `INSERT INTO symbols (symbol, name, exchange, type, active) VALUES
@@ -41,7 +71,7 @@ func newTestService(t *testing.T) (*Service, *pgxpool.Pool, *fakeDailyBars) {
 		t.Fatal(err)
 	}
 	source := &fakeDailyBars{}
-	service := NewService(db, source)
+	service := NewService(db, source, &fakeQuotes{})
 	service.now = func() time.Time { return time.Date(2026, 12, 11, 3, 0, 0, 0, time.UTC) }
 	return service, db, source
 }
@@ -57,12 +87,12 @@ func storedBars(t *testing.T, db *pgxpool.Pool, symbol string) int {
 func TestAddListRemove(t *testing.T) {
 	service, db, source := newTestService(t)
 	ctx := context.Background()
-	if items, err := service.List(ctx); err != nil || items == nil || len(items) != 0 {
-		t.Fatalf("empty list = %#v err %v, want a non-nil empty slice (JSON items: [])", items, err)
+	if page, _, err := service.List(ctx, 1, 10); err != nil || page.Items == nil || len(page.Items) != 0 || page.Total != 0 || page.TotalPages != 0 {
+		t.Fatalf("empty list = %#v err %v, want a non-nil empty slice (JSON items: [])", page, err)
 	}
 
 	first, created, providerErr, err := service.Add(ctx, "NVDA")
-	if err != nil || providerErr != nil || !created || first.Position != 0 || first.Name != "NVIDIA Corporation" || !first.Active {
+	if err != nil || providerErr != nil || !created || first.Position != 0 || first.Name != "NVIDIA Corporation" || !first.Active || first.Quote == nil {
 		t.Fatalf("add NVDA = %+v created %v providerErr %v err %v", first, created, providerErr, err)
 	}
 	if storedBars(t, db, "NVDA") != 1 {
@@ -93,9 +123,8 @@ func TestAddListRemove(t *testing.T) {
 	if err := service.Remove(ctx, "NVDA"); err != nil {
 		t.Fatalf("remove twice: %v", err)
 	}
-	items, err := service.List(ctx)
-	if err != nil || len(items) != 1 || items[0].Symbol != "SPY" {
-		t.Fatalf("list = %+v err %v", items, err)
+	if items := list(t, service); len(items) != 1 || items[0].Symbol != "SPY" {
+		t.Fatalf("list = %+v", items)
 	}
 	third, _, _, _ := service.Add(ctx, "NVDA")
 	if third.Position != 2 {
@@ -112,9 +141,8 @@ func TestInactiveStockStaysListed(t *testing.T) {
 	if _, err := db.Exec(ctx, `UPDATE symbols SET active = false WHERE symbol = 'NVDA'`); err != nil {
 		t.Fatal(err)
 	}
-	items, err := service.List(ctx)
-	if err != nil || len(items) != 1 || items[0].Active {
-		t.Fatalf("list = %+v err %v, want NVDA with active false", items, err)
+	if items := list(t, service); len(items) != 1 || items[0].Active || items[0].Quote != nil {
+		t.Fatalf("list = %+v, want NVDA with active false and no quote", items)
 	}
 }
 
@@ -164,8 +192,8 @@ func TestFullWatchlist(t *testing.T) {
 func TestReorder(t *testing.T) {
 	service, _, _ := newTestService(t)
 	ctx := context.Background()
-	if items, err := service.Reorder(ctx, []string{}); err != nil || len(items) != 0 {
-		t.Fatalf("empty reorder on an empty list = %v err %v", items, err)
+	if listing, _, err := service.Reorder(ctx, []string{}); err != nil || len(listing.Items) != 0 {
+		t.Fatalf("empty reorder on an empty list = %v err %v", listing, err)
 	}
 	for _, symbol := range []string{"NVDA", "SPY"} {
 		if _, _, _, err := service.Add(ctx, symbol); err != nil {
@@ -179,9 +207,11 @@ func TestReorder(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	items, err := service.Reorder(ctx, []string{"NVDA", "SPY"})
-	if err != nil || len(items) != 2 || items[0].Symbol != "NVDA" || items[0].Position != 0 || items[1].Symbol != "SPY" || items[1].Position != 1 {
-		t.Fatalf("reorder = %+v err %v", items, err)
+	listing, _, err := service.Reorder(ctx, []string{"NVDA", "SPY"})
+	items := listing.Items
+	if err != nil || len(items) != 2 || items[0].Symbol != "NVDA" || items[0].Position != 0 || items[1].Symbol != "SPY" || items[1].Position != 1 ||
+		items[0].Quote == nil || items[1].Quote == nil || listing.Source.Provider != "alpaca" {
+		t.Fatalf("reorder = %+v err %v", listing, err)
 	}
 
 	for _, testCase := range []struct {
@@ -193,14 +223,51 @@ func TestReorder(t *testing.T) {
 		{[]string{"SPY", "NVDA", "SPY"}, "repeated SPY"},
 		{[]string{"SPY", "SPY", "TSLA"}, "missing NVDA; extra TSLA; repeated SPY"},
 	} {
-		_, err := service.Reorder(ctx, testCase.sent)
+		_, _, err := service.Reorder(ctx, testCase.sent)
 		var mismatch *MismatchError
 		if !errors.As(err, &mismatch) || !strings.HasSuffix(err.Error(), testCase.wantMessage) {
 			t.Fatalf("reorder %v err = %v, want mismatch ending %q", testCase.sent, err, testCase.wantMessage)
 		}
 	}
-	items, _ = service.List(ctx)
+	items = list(t, service)
 	if items[0].Symbol != "NVDA" || items[1].Symbol != "SPY" {
 		t.Fatalf("a rejected reorder changed the order: %+v", items)
+	}
+}
+
+func TestListPages(t *testing.T) {
+	service, db, _ := newTestService(t)
+	ctx := context.Background()
+	for _, symbol := range []string{"NVDA", "SPY", "GONE"} { // GONE is inactive: listed directly
+		if _, err := db.Exec(ctx, `INSERT INTO watchlist_items (symbol, position) VALUES ($1, (SELECT count(*) FROM watchlist_items))`, symbol); err != nil {
+			t.Fatal(err)
+		}
+	}
+	quotes := &fakeQuotes{}
+	service.quotes = quotes
+
+	page, _, err := service.List(ctx, 2, 2)
+	if err != nil || len(page.Items) != 1 || page.Items[0].Symbol != "GONE" || page.Items[0].Quote != nil ||
+		page.Page != 2 || page.PageSize != 2 || page.Total != 3 || page.TotalPages != 2 {
+		t.Fatalf("page 2 = %+v err %v", page, err)
+	}
+	if len(quotes.asked) != 1 || len(quotes.asked[0]) != 0 {
+		t.Fatalf("quotes asked for %v, want nothing (GONE is inactive)", quotes.asked)
+	}
+
+	page, _, _ = service.List(ctx, 1, 2)
+	if len(page.Items) != 2 || page.Items[0].Quote == nil || len(quotes.asked[1]) != 2 {
+		t.Fatalf("page 1 = %+v, asked %v: want quotes for NVDA and SPY only", page, quotes.asked)
+	}
+
+	past, _, _ := service.List(ctx, 9, 2)
+	if past.Items == nil || len(past.Items) != 0 || past.Total != 3 {
+		t.Fatalf("past the end = %+v, want items: [] and the real total", past)
+	}
+
+	quotes.err = errors.New("alpaca: 500")
+	page, providerErr, err := service.List(ctx, 1, 2)
+	if err != nil || providerErr == nil || !page.Source.Delayed {
+		t.Fatalf("quote failure: providerErr %v err %v source %+v", providerErr, err, page.Source)
 	}
 }

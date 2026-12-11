@@ -28,7 +28,11 @@ type Alpaca struct {
 }
 
 func NewAlpaca(baseURL, keyID, secretKey string) *Alpaca {
-	return &Alpaca{baseURL: baseURL, keyID: keyID, secretKey: secretKey, http: &http.Client{Timeout: 60 * time.Second}}
+	// A watchlist page fetches up to 50 quotes in parallel; keeping that many connections open saves
+	// a TLS handshake (about 0.5 s from Bangkok) per call on the next refresh.
+	transport := http.DefaultTransport.(*http.Transport).Clone()
+	transport.MaxIdleConnsPerHost = 50
+	return &Alpaca{baseURL: baseURL, keyID: keyID, secretKey: secretKey, http: &http.Client{Timeout: 60 * time.Second, Transport: transport}}
 }
 
 // Assets lists every active US equity in one unpaginated response (~14k assets, ~6.5 MB).

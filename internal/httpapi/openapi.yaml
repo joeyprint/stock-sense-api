@@ -260,23 +260,55 @@ paths:
   /api/v1/watchlist:
     get:
       tags: [watchlist]
-      summary: The watchlist in the user's order
+      summary: One page of the watchlist in the user's order, with prices
       description: |
-        From our database only, so there is no `source`. A stock that was later delisted stays with `active: false`
+        Quotes are fetched only for the requested page (cached 60 seconds, shared with the details page), so the numbers
+        match `GET /api/v1/stocks/{symbol}`. A stock that was later delisted stays with `active: false` and `quote: null`
         (show it greyed out and offer to remove it; its details page answers 404).
+        Infinite scroll: load the next `page` until `totalPages`. After a delete, later stocks move up one place, so reload
+        the pages already loaded. The list holds at most 50, so `pageSize=50` always returns every stock (reorder mode).
+      parameters:
+        - name: page
+          in: query
+          description: Page number, 1 or more
+          schema: { type: integer, minimum: 1, maximum: 2147483647, default: 1 }
+        - name: pageSize
+          in: query
+          description: Items per page
+          schema: { type: integer, minimum: 1, maximum: 50, default: 10 }
       responses:
         "200":
-          description: Every listed stock, ordered by `position`
+          description: One page ordered by `position`. A page past the end has `items` empty and the real `total`.
           headers:
             X-Request-Id: { $ref: "#/components/headers/RequestId" }
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/WatchlistEnvelope" }
+              schema: { $ref: "#/components/schemas/WatchlistPageEnvelope" }
               example:
                 data:
                   items:
-                    - { symbol: NVDA, name: NVIDIA Corporation, exchange: NASDAQ, type: stock, active: true, position: 0, addedAt: "2026-12-10T09:12:00Z" }
-                    - { symbol: SPY, name: State Street SPDR S&P 500 ETF Trust, exchange: ARCA, type: etf, active: true, position: 1, addedAt: "2026-12-10T09:15:00Z" }
+                    - { symbol: NVDA, name: NVIDIA Corporation, exchange: NASDAQ, type: stock, active: true, position: 0, addedAt: "2026-12-10T09:12:00Z", quote: { last: 124.45, time: "2026-12-11T05:47:00Z", previousClose: 125.57, changePercent: -0.89, sparkline: [118.2, 121.5, 132.82, 125.57] } }
+                    - { symbol: SPY, name: State Street SPDR S&P 500 ETF Trust, exchange: ARCA, type: etf, active: true, position: 1, addedAt: "2026-12-10T09:15:00Z", quote: { last: 702.9, time: "2026-12-11T05:47:00Z", previousClose: 703.5, changePercent: -0.09, sparkline: [690.1, 724.75, 703.5] } }
+                    - { symbol: GONE, name: Delisted Corp, exchange: NYSE, type: stock, active: false, position: 2, addedAt: "2026-11-02T03:00:00Z", quote: null }
+                  page: 1
+                  pageSize: 10
+                  total: 3
+                  totalPages: 1
+                  source: { provider: alpaca, asOfTime: "2026-12-11T05:47:00Z", delayed: true }
+        "400":
+          description: Bad `page` or `pageSize`; `details` lists every one
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/RequestId" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              example:
+                error:
+                  code: INVALID_PARAMETER
+                  message: page must be 1 or more, pageSize 1-50
+                  details: [{ field: pageSize, reason: OUT_OF_RANGE }]
+                  requestId: 3f0c9a52-6b1d-4c8e-9a41-2f8e5c7d1b90
+                  timestamp: "2026-12-11T03:00:00Z"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "500":
@@ -288,7 +320,7 @@ paths:
         Adding a stock that is already listed answers 200 with the existing item and changes nothing.
         A stock with no stored daily bars gets 2 years of SIP daily bars before the answer (about half a second);
         if Alpaca fails the stock is still added and the next `update-daily-bars` run fills them in.
-        At most 50 stocks.
+        The answer carries the stock's `quote` (null while it has no price data). At most 50 stocks.
       requestBody:
         required: true
         content:
@@ -307,7 +339,7 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/WatchlistItemEnvelope" }
               example:
-                data: { symbol: NVDA, name: NVIDIA Corporation, exchange: NASDAQ, type: stock, active: true, position: 2, addedAt: "2026-12-11T03:00:00Z" }
+                data: { symbol: NVDA, name: NVIDIA Corporation, exchange: NASDAQ, type: stock, active: true, position: 2, addedAt: "2026-12-11T03:00:00Z", quote: { last: 124.45, time: "2026-12-11T05:47:00Z", previousClose: 125.57, changePercent: -0.89, sparkline: [118.2, 121.5, 132.82, 125.57] } }
         "200":
           description: Already listed; the existing item
           headers:
@@ -359,6 +391,7 @@ paths:
         Send every listed symbol exactly once, in the new order (any case); each `position` becomes its index.
         A list that is missing a symbol, has an extra one, or repeats one answers 400 `MISMATCH` and changes nothing:
         another tab probably changed the list, so fetch `GET /api/v1/watchlist` again.
+        The answer is every stock, not paged, each with its `quote`, plus one `source`.
       requestBody:
         required: true
         content:
@@ -370,7 +403,7 @@ paths:
                 symbols: { type: array, items: { type: string }, example: [SPY, NVDA] }
       responses:
         "200":
-          description: The list in its new order
+          description: The whole list in its new order
           headers:
             X-Request-Id: { $ref: "#/components/headers/RequestId" }
           content:
@@ -379,8 +412,9 @@ paths:
               example:
                 data:
                   items:
-                    - { symbol: SPY, name: State Street SPDR S&P 500 ETF Trust, exchange: ARCA, type: etf, active: true, position: 0, addedAt: "2026-12-10T09:15:00Z" }
-                    - { symbol: NVDA, name: NVIDIA Corporation, exchange: NASDAQ, type: stock, active: true, position: 1, addedAt: "2026-12-10T09:12:00Z" }
+                    - { symbol: SPY, name: State Street SPDR S&P 500 ETF Trust, exchange: ARCA, type: etf, active: true, position: 0, addedAt: "2026-12-10T09:15:00Z", quote: { last: 702.9, time: "2026-12-11T05:47:00Z", previousClose: 703.5, changePercent: -0.09, sparkline: [690.1, 724.75, 703.5] } }
+                    - { symbol: NVDA, name: NVIDIA Corporation, exchange: NASDAQ, type: stock, active: true, position: 1, addedAt: "2026-12-10T09:12:00Z", quote: { last: 124.45, time: "2026-12-11T05:47:00Z", previousClose: 125.57, changePercent: -0.89, sparkline: [118.2, 121.5, 132.82, 125.57] } }
+                  source: { provider: alpaca, asOfTime: "2026-12-11T05:47:00Z", delayed: true }
         "400":
           description: The body is not JSON, `symbols` is missing, or `symbols` does not match the watchlist
           headers:
@@ -583,7 +617,7 @@ components:
             source: { $ref: "#/components/schemas/Source" }
     WatchlistItem:
       type: object
-      required: [symbol, name, exchange, type, active, position, addedAt]
+      required: [symbol, name, exchange, type, active, position, addedAt, quote]
       properties:
         symbol: { type: string, example: NVDA }
         name: { type: string, example: NVIDIA Corporation }
@@ -592,16 +626,43 @@ components:
         active: { type: boolean, description: "false once the stock is delisted: show it greyed out with no price, and offer to remove it" }
         position: { type: integer, description: "Sort key, lowest first; may have gaps after a removal" }
         addedAt: { type: string, format: date-time, description: UTC, RFC 3339 }
+        quote:
+          type: object
+          nullable: true
+          description: "Null when the stock is inactive or has no price data yet (show —). Same numbers as the details page."
+          required: [last, time, previousClose, changePercent, sparkline]
+          properties:
+            last: { type: number, description: "Newest SIP minute bar close (any session), or the newest stored daily close when Alpaca is down" }
+            time: { type: string, format: date-time, description: Time of that price, UTC }
+            previousClose: { type: number, nullable: true, description: The regular-session close the 1D change compares against }
+            changePercent: { type: number, nullable: true, description: "1D change in percent (-0.89 = -0.89%); null without previousClose" }
+            sparkline: { type: array, items: { type: number }, description: "Daily closes from the 1M reference close onward, oldest first (about 22 points)" }
     WatchlistEnvelope:
       type: object
       properties:
         data:
           type: object
-          required: [items]
+          required: [items, source]
           properties:
             items:
               type: array
               items: { $ref: "#/components/schemas/WatchlistItem" }
+            source: { $ref: "#/components/schemas/Source" }
+    WatchlistPageEnvelope:
+      type: object
+      properties:
+        data:
+          type: object
+          required: [items, page, pageSize, total, totalPages, source]
+          properties:
+            items:
+              type: array
+              items: { $ref: "#/components/schemas/WatchlistItem" }
+            page: { type: integer }
+            pageSize: { type: integer }
+            total: { type: integer, description: Stocks in the whole list }
+            totalPages: { type: integer }
+            source: { $ref: "#/components/schemas/Source", description: "For every quote on the page: asOfTime is the newest quote time; delayed is true if any stock is trading or Alpaca failed" }
     WatchlistItemEnvelope:
       type: object
       properties:

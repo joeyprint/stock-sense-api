@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"stock-sense-api/internal/stocks"
 	"stock-sense-api/internal/watchlist"
 )
 
@@ -21,10 +22,15 @@ type fakeWatchlist struct {
 	providerErr error
 	err         error
 	gotSymbol   string
+	gotPage     [2]int // page, pageSize
 }
 
-func (fake *fakeWatchlist) List(context.Context) ([]watchlist.Item, error) {
-	return fake.items, fake.err
+var alpacaSource = stocks.Source{Provider: "alpaca"}
+
+func (fake *fakeWatchlist) List(_ context.Context, page, pageSize int) (watchlist.Page, error, error) {
+	fake.gotPage = [2]int{page, pageSize}
+	return watchlist.Page{Items: fake.items, Page: page, PageSize: pageSize, Total: len(fake.items), TotalPages: 1, Source: alpacaSource},
+		fake.providerErr, fake.err
 }
 
 func (fake *fakeWatchlist) Add(_ context.Context, symbol string) (watchlist.Item, bool, error, error) {
@@ -35,9 +41,9 @@ func (fake *fakeWatchlist) Add(_ context.Context, symbol string) (watchlist.Item
 	return fake.items[0], fake.created, fake.providerErr, fake.err
 }
 
-func (fake *fakeWatchlist) Reorder(_ context.Context, symbols []string) ([]watchlist.Item, error) {
+func (fake *fakeWatchlist) Reorder(_ context.Context, symbols []string) (watchlist.Listing, error, error) {
 	fake.gotSymbol = strings.Join(symbols, ",")
-	return fake.items, fake.err
+	return watchlist.Listing{Items: fake.items, Source: alpacaSource}, fake.providerErr, fake.err
 }
 
 func (fake *fakeWatchlist) Remove(_ context.Context, symbol string) error {
@@ -60,15 +66,45 @@ var delisted = watchlist.Item{Symbol: "GONE", Name: "Delisted Inc", Exchange: "N
 	Position: 0, AddedAt: time.Date(2026, 12, 10, 9, 12, 0, 0, time.UTC)}
 
 func TestListWatchlist(t *testing.T) {
-	recorder := get(watchlistServer(&fakeWatchlist{items: []watchlist.Item{delisted}}, io.Discard), "/api/v1/watchlist", nil)
-	want := `{"data":{"items":[{"symbol":"GONE","name":"Delisted Inc","exchange":"NYSE","type":"stock","active":false,"position":0,"addedAt":"2026-12-10T09:12:00Z"}]}}`
+	previousClose, changePercent := 125.57, -0.89
+	listed := watchlist.Item{Symbol: "NVDA", Name: "NVIDIA Corporation", Exchange: "NASDAQ", Type: "stock", Active: true,
+		Position: 1, AddedAt: time.Date(2026, 12, 10, 9, 15, 0, 0, time.UTC),
+		Quote: &stocks.Quote{Last: 124.45, Time: time.Date(2026, 12, 11, 5, 47, 0, 0, time.UTC), PreviousClose: &previousClose,
+			ChangePercent: &changePercent, Sparkline: []float64{118.2, 125.57}}}
+	fake := &fakeWatchlist{items: []watchlist.Item{delisted, listed}}
+	recorder := get(watchlistServer(fake, io.Discard), "/api/v1/watchlist", nil)
+	want := `{"data":{"items":[` +
+		`{"symbol":"GONE","name":"Delisted Inc","exchange":"NYSE","type":"stock","active":false,"position":0,"addedAt":"2026-12-10T09:12:00Z","quote":null},` +
+		`{"symbol":"NVDA","name":"NVIDIA Corporation","exchange":"NASDAQ","type":"stock","active":true,"position":1,"addedAt":"2026-12-10T09:15:00Z",` +
+		`"quote":{"last":124.45,"time":"2026-12-11T05:47:00Z","previousClose":125.57,"changePercent":-0.89,"sparkline":[118.2,125.57]}}],` +
+		`"page":1,"pageSize":10,"total":2,"totalPages":1,"source":{"provider":"alpaca","asOfTime":null,"delayed":false}}}`
 	if recorder.Code != http.StatusOK || strings.TrimSpace(recorder.Body.String()) != want {
-		t.Fatalf("status %d body %s", recorder.Code, recorder.Body)
+		t.Fatalf("status %d body\n got %s\nwant %s", recorder.Code, recorder.Body, want)
+	}
+	if fake.gotPage != [2]int{1, 10} {
+		t.Fatalf("defaults %v, want page 1 size 10", fake.gotPage)
 	}
 
-	empty := get(watchlistServer(&fakeWatchlist{items: []watchlist.Item{}}, io.Discard), "/api/v1/watchlist", nil)
-	if strings.TrimSpace(empty.Body.String()) != `{"data":{"items":[]}}` {
-		t.Fatalf("empty list body = %s, want items: []", empty.Body)
+	paged := &fakeWatchlist{items: []watchlist.Item{}}
+	get(watchlistServer(paged, io.Discard), "/api/v1/watchlist?page=3&pageSize=50", nil)
+	if paged.gotPage != [2]int{3, 50} {
+		t.Fatalf("paging %v, want 3, 50", paged.gotPage)
+	}
+}
+
+func TestListWatchlistBadPaging(t *testing.T) {
+	recorder := get(watchlistServer(&fakeWatchlist{}, io.Discard), "/api/v1/watchlist?page=abc&pageSize=51", nil)
+	if recorder.Code != http.StatusBadRequest ||
+		!strings.Contains(recorder.Body.String(), `"details":[{"field":"page","reason":"NOT_A_NUMBER"},{"field":"pageSize","reason":"OUT_OF_RANGE"}]`) {
+		t.Fatalf("status %d body %s", recorder.Code, recorder.Body)
+	}
+}
+
+func TestListWatchlistQuoteFailureLogged(t *testing.T) {
+	var logs bytes.Buffer
+	recorder := get(watchlistServer(&fakeWatchlist{items: []watchlist.Item{}, providerErr: errors.New("alpaca: status 500")}, &logs), "/api/v1/watchlist", nil)
+	if recorder.Code != http.StatusOK || !strings.Contains(logs.String(), `"level":"WARN"`) || !strings.Contains(logs.String(), recorder.Header().Get("X-Request-Id")) {
+		t.Fatalf("status %d, logs %s", recorder.Code, logs.String())
 	}
 }
 
@@ -146,7 +182,7 @@ func TestRemoveFromWatchlist(t *testing.T) {
 func TestReorderWatchlist(t *testing.T) {
 	fake := &fakeWatchlist{items: []watchlist.Item{delisted}}
 	recorder := send(watchlistServer(fake, io.Discard), http.MethodPatch, "/api/v1/watchlist/order", `{"symbols":["spy"," nvda "]}`)
-	if recorder.Code != http.StatusOK || !strings.Contains(recorder.Body.String(), `{"data":{"items":[{"symbol":"GONE"`) || fake.gotSymbol != "SPY,NVDA" {
+	if recorder.Code != http.StatusOK || !strings.Contains(recorder.Body.String(), `{"data":{"items":[{"symbol":"GONE"`) || !strings.Contains(recorder.Body.String(), `"source":{"provider":"alpaca"`) || fake.gotSymbol != "SPY,NVDA" {
 		t.Fatalf("status %d body %s symbols %q", recorder.Code, recorder.Body, fake.gotSymbol)
 	}
 }
