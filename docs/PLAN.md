@@ -17,8 +17,8 @@ Data flow: Alpaca + Finnhub → Go service (sync, cache, rate limit) → Postgre
 | B2 | Error format first (UPPER_SNAKE_CASE codes, `details`, `X-Request-Id`). Search API with pg_trgm. Rank: exact ticker → ticker prefix → name prefix → similar name, then by 20-day average dollar volume. Return `inWatchlist`. Paged with `page` / `pageSize` (default 10, max 50) | M | "nv" returns NVDA first, under 100 ms |
 | B3 | Stock details: Finnhub `/stock/profile2` cached 7 days in `company_profiles`; latest price from the newest SIP 1-minute bar at least 15 minutes old (any session); 2 years of daily bars on first view; % change for 1D/1M/6M/1Y/YTD from `daily_bars`; market status from Alpaca clock | M | `GET /stocks/NVDA` returns everything in one call; serves last stored data with `delayed: true` if a provider is down |
 | B4 | Candles: 1H = 1-minute and 1D = 5-minute SIP bars (04:00–20:00 New York) ending 15 minutes ago, cached 60 s (not stored); 1M–YTD from `daily_bars`; `update-daily-bars` job after US close; `delayed` follows trading in any session; times as UNIX seconds for Lightweight Charts | L | every range works, no duplicate or missing bars, stays within rate limits |
-| B5 | Watchlist CRUD + reorder by symbol (adding twice is not an error); backfill 2 years of daily bars on add (moved from B4); X-API-Key auth for now | S | add, remove, reorder persist across restarts |
-| B6 | `GET /quotes?symbols=` via one multi-symbol SIP bars request (15 min delayed, follow `next_page_token`) + 1-month sparkline; token-bucket limiter per provider with 429 retry; structured logs; OpenAPI spec; deploy | M | 20-symbol watchlist loads in one call under 500 ms; OpenAPI ready for FE |
+| B5 | Watchlist list/add/remove/reorder (adding twice is not an error, at most 50, new at the end, reorder sends every symbol); backfill 2 years of daily bars on add (moved from B4) with `update-daily-bars` as safety net; X-API-Key auth for now | S | add, remove, reorder persist across restarts |
+| B6 | `quote` (price, % today, 1-month sparkline) on each `GET /watchlist` item via one multi-symbol SIP bars request (15 min delayed, follow `next_page_token`), no separate `/quotes`; token-bucket limiter per provider with 429 retry; structured logs; OpenAPI spec; deploy | M | 20-symbol watchlist loads in one call under 500 ms; OpenAPI ready for FE |
 
 ## Backend progress
 
@@ -78,16 +78,18 @@ Every step that adds a route also ends with: `openapi.yaml` updated, Bruno reque
 - [x] `update-daily-bars` job for every symbol with stored bars, 100 per Alpaca call
 - [x] Done when: every range works, no duplicate or missing bars, within rate limits (10 Dec 2026: all six ranges 200, sorted and unique, 1D 82 bars 04:00–10:45 New York with none missing, daily first close = `changes` reference, repeat calls 2–5 ms from cache)
 
-### B5 Watchlist · `todo`
+### B5 Watchlist · `in progress`
+Plan: OpenSpec change `watchlist` (approved 11 Dec 2026). No `note` in the API; `{ items }` shape so B6 can add `quote`.
 - [x] `watchlist_items` table (in migration 00001)
-- [ ] `GET` / `POST` / `DELETE /api/v1/watchlist`, adding twice is not an error
-- [ ] Backfill 2 years of SIP daily bars when a symbol is added (moved from B4)
-- [ ] `PATCH /api/v1/watchlist/order`
+- [ ] `GET` / `POST` / `DELETE /api/v1/watchlist`: adding twice answers 200, new stocks at the end, at most 50 (409 `WATCHLIST_FULL`), inactive stocks stay with `active: false`
+- [ ] Backfill 2 years of SIP daily bars when a symbol is added (moved from B4); a failure still adds and logs
+- [ ] `PATCH /api/v1/watchlist/order`: must list every symbol once, else 400 `MISMATCH`
+- [ ] `update-daily-bars` backfills watchlist stocks that have no bars (safety net)
 - [ ] Tests
 - [ ] Done when: add, remove, reorder persist across restarts
 
 ### B6 Quotes + ops · `todo`
-- [ ] `GET /api/v1/quotes?symbols=`: one multi-symbol SIP bars request, follow `next_page_token`, 1-month sparkline
+- [ ] `quote` on each `GET /api/v1/watchlist` item (`last`, `changePercent`, 1-month sparkline): one multi-symbol SIP bars request, follow `next_page_token`; replaces the planned `/quotes` route
 - [ ] Token-bucket limiter per provider with 429 retry
 - [x] Structured request logs (slog JSON)
 - [ ] OpenAPI covers every route
@@ -120,10 +122,9 @@ Things tests cover but real data has not shown yet. Thai times are for US winter
 | GET | /api/v1/stocks/search?query=nv&page=1&pageSize=10 | `{ items, page, pageSize, total, totalPages }`, items carry `inWatchlist` | none (DB) |
 | GET | /api/v1/stocks/{symbol} | profile + latest price + % per range + market status | price 60 s, profile 7 d |
 | GET | /api/v1/stocks/{symbol}/candles?range=1M | OHLCV bars | daily from DB, intraday 60 s |
-| GET | /api/v1/quotes?symbols=AAPL,MSFT | price + % today + sparkline | 60 s |
-| GET | /api/v1/watchlist | items in order | none |
-| POST | /api/v1/watchlist | add `{symbol}` | – |
-| DELETE | /api/v1/watchlist/{symbol} | remove | – |
+| GET | /api/v1/watchlist | `{ items }` in order; B6 adds `quote` (price + % today + sparkline) to each | list none, quote 60 s |
+| POST | /api/v1/watchlist | add `{symbol}`: 201 new, 200 already there | – |
+| DELETE | /api/v1/watchlist/{symbol} | remove, 204 | – |
 | PATCH | /api/v1/watchlist/order | reorder `{symbols:[...]}` | – |
 
 Envelope: `{ data }`; errors `{ error: { code, message, details?, requestId, timestamp } }` with UPPER_SNAKE_CASE codes (`INVALID_PARAMETER`, `AUTH_INVALID_API_KEY`, `RESOURCE_NOT_FOUND`, `INTERNAL_ERROR`, `SERVICE_UNAVAILABLE`); `details` lists bad fields as `{ field, reason }`. Every response has `X-Request-Id`. JSON keys are camelCase. Data from Alpaca or Finnhub carries `source: { provider, asOfTime, delayed }` inside `data`.
@@ -136,7 +137,7 @@ Envelope: `{ data }`; errors `{ error: { code, message, details?, requestId, tim
 | F1 | Base components: Button, Chip, Card, Input, Segmented, Bottom sheet, TopBar, TabBar, Navbar; loading/empty/error states | M |
 | F2 | Search: mobile sheet, desktop navbar field, 250 ms debounce, recent searches, optimistic star | M |
 | F3 | Stock details: price header, Lightweight Charts candles + volume, ranges 1H–YTD, company info, star; Indicator button UI only; shade pre-market and after-hours on the 1D chart (explained later in the Indicator Helper) | L |
-| F4 | Watchlist on Overview: sparkline, price, ▲▼ change, refresh every 60 s while market is open | M |
+| F4 | Watchlist on Overview: sparkline, price, ▲▼ change, refresh every 60 s while market is open; inactive row grey with "หยุดซื้อขาย", opens a remove sheet instead of details; "—" while a sparkline has no data | M |
 | F5 | PWA manifest, Bangkok time, "SIP, 15 min delayed" label while the market is open, contrast and 48 px targets | S |
 
 ## Open decisions
