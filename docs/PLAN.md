@@ -4,6 +4,14 @@ Goal: get US stock data into our own system first; dashboard, signals and the in
 Order: Backend B0–B6, then Frontend F0–F4, then B7 (deploy to production), then F5 (PWA on the phone needs the hosted API). Agreed 11 Dec 2026. FE could start once B2 was done.
 Sizes: S = 0.5–1 day, M = 2–3 days, L = 4–5 days.
 
+### Waits until after the frontend (F0–F4)
+Backend B0–B6 is done (11 Dec 2026), so the frontend can start now. These wait until F0–F4 are done:
+- **B7 Deploy production**: choose the host for the Go service and Postgres (see Open decisions, check prices first), deploy one production environment, schedule `go run ./cmd/worker daily` at 05:30 Bangkok, optional alert on the job's Warn log.
+- **F5 PWA**: installing on the phone needs the API and the web app on HTTPS hosts, so it follows B7.
+- **Live checks 8 and 13**: need the scheduled job and the production host.
+
+While the frontend is built: run `make dev` (API on :8080) and point the frontend at it with the `X-API-Key` from `.env`; nothing runs the daily jobs, so run `go run ./cmd/worker daily` by hand before a work session (about 25 s). Live checks 1–7 and 9–12 can run any time their window comes.
+
 Market data: Alpaca SIP feed only (all US exchanges, matches Nasdaq), at least 15 minutes old: the free plan's limit. No IEX. While the market is open, prices are 15 minutes late and provider data carries `source.delayed: true`; once it closes the data is complete.
 
 Data flow: Alpaca + Finnhub → Go service (sync, cache, rate limit) → PostgreSQL → REST /api/v1 → Next.js PWA.
