@@ -17,15 +17,16 @@ type Pinger interface {
 }
 
 type Server struct {
-	db      Pinger
-	symbols SymbolSearcher
-	stocks  StockDetailer
-	apiKey  string
-	log     *slog.Logger
+	db        Pinger
+	symbols   SymbolSearcher
+	stocks    StockDetailer
+	watchlist Watchlister
+	apiKey    string
+	log       *slog.Logger
 }
 
-func New(db Pinger, symbols SymbolSearcher, stocks StockDetailer, apiKey string, log *slog.Logger) *Server {
-	return &Server{db: db, symbols: symbols, stocks: stocks, apiKey: apiKey, log: log}
+func New(db Pinger, symbols SymbolSearcher, stocks StockDetailer, watchlist Watchlister, apiKey string, log *slog.Logger) *Server {
+	return &Server{db: db, symbols: symbols, stocks: stocks, watchlist: watchlist, apiKey: apiKey, log: log}
 }
 
 func (server *Server) Handler() http.Handler {
@@ -42,14 +43,10 @@ func (server *Server) Handler() http.Handler {
 	api.HandleFunc("GET /api/v1/stocks/search", server.searchSymbols)
 	api.HandleFunc("GET /api/v1/stocks/{symbol}", server.stockDetails)
 	api.HandleFunc("GET /api/v1/stocks/{symbol}/candles", server.stockCandles)
+	api.HandleFunc("GET /api/v1/watchlist", server.listWatchlist)
+	api.HandleFunc("POST /api/v1/watchlist", server.addToWatchlist)
+	api.HandleFunc("DELETE /api/v1/watchlist/{symbol}", server.removeFromWatchlist)
 	api.HandleFunc("/api/", notFound)
-	// B4–B6 routes go here:
-	//   GET    /api/v1/stocks/{symbol}/candles?range=
-	//   GET    /api/v1/quotes?symbols=
-	//   GET    /api/v1/watchlist
-	//   POST   /api/v1/watchlist
-	//   DELETE /api/v1/watchlist/{symbol}
-	//   PATCH  /api/v1/watchlist/order
 	mux.Handle("/api/", server.requireKey(api))
 
 	return withRequestID(server.logRequests(mux))

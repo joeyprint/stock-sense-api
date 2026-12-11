@@ -19,6 +19,7 @@ const (
 	CodeResourceNotFound   = "RESOURCE_NOT_FOUND"
 	CodeInternalError      = "INTERNAL_ERROR"
 	CodeServiceUnavailable = "SERVICE_UNAVAILABLE"
+	CodeWatchlistFull      = "WATCHLIST_FULL"
 )
 
 // Reasons for a FieldError.

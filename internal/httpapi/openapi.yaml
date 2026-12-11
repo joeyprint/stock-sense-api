@@ -13,6 +13,8 @@ tags:
     description: Find stocks and ETFs by ticker or company name
   - name: stocks
     description: One stock's profile, latest price, range changes and market status
+  - name: watchlist
+    description: The user's list of stocks to follow, in their order
 paths:
   /healthz:
     get:
@@ -255,6 +257,127 @@ paths:
               schema: { $ref: "#/components/schemas/Error" }
               example:
                 error: { code: SERVICE_UNAVAILABLE, message: price data is unavailable right now; try again in a minute, requestId: 3f0c9a52-6b1d-4c8e-9a41-2f8e5c7d1b90, timestamp: "2026-12-10T06:00:00Z" }
+  /api/v1/watchlist:
+    get:
+      tags: [watchlist]
+      summary: The watchlist in the user's order
+      description: |
+        From our database only, so there is no `source`. A stock that was later delisted stays with `active: false`
+        (show it greyed out and offer to remove it; its details page answers 404).
+      responses:
+        "200":
+          description: Every listed stock, ordered by `position`
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/RequestId" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WatchlistEnvelope" }
+              example:
+                data:
+                  items:
+                    - { symbol: NVDA, name: NVIDIA Corporation, exchange: NASDAQ, type: stock, active: true, position: 0, addedAt: "2026-12-10T09:12:00Z" }
+                    - { symbol: SPY, name: State Street SPDR S&P 500 ETF Trust, exchange: ARCA, type: etf, active: true, position: 1, addedAt: "2026-12-10T09:15:00Z" }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    post:
+      tags: [watchlist]
+      summary: Add a stock at the end
+      description: |
+        Adding a stock that is already listed answers 200 with the existing item and changes nothing.
+        A stock with no stored daily bars gets 2 years of SIP daily bars before the answer (about half a second);
+        if Alpaca fails the stock is still added and the next `update-daily-bars` run fills them in.
+        At most 50 stocks.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [symbol]
+              properties:
+                symbol: { type: string, pattern: "^[A-Za-z.]{1,10}$", description: Ticker, any case, example: NVDA }
+      responses:
+        "201":
+          description: Added
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/RequestId" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WatchlistItemEnvelope" }
+              example:
+                data: { symbol: NVDA, name: NVIDIA Corporation, exchange: NASDAQ, type: stock, active: true, position: 2, addedAt: "2026-12-11T03:00:00Z" }
+        "200":
+          description: Already listed; the existing item
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/RequestId" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WatchlistItemEnvelope" }
+        "400":
+          description: The body is not JSON, `symbol` is missing, or `symbol` has characters other than A-Z or `.` or is longer than 10
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/RequestId" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              example:
+                error:
+                  code: INVALID_PARAMETER
+                  message: symbol is required
+                  details: [{ field: symbol, reason: REQUIRED }]
+                  requestId: 3f0c9a52-6b1d-4c8e-9a41-2f8e5c7d1b90
+                  timestamp: "2026-12-11T03:00:00Z"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: No active symbol with that ticker
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/RequestId" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              example:
+                error: { code: RESOURCE_NOT_FOUND, message: no active symbol ZZZZ, requestId: 3f0c9a52-6b1d-4c8e-9a41-2f8e5c7d1b90, timestamp: "2026-12-11T03:00:00Z" }
+        "409":
+          description: The watchlist already holds 50 stocks
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/RequestId" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              example:
+                error: { code: WATCHLIST_FULL, message: the watchlist already holds 50 stocks; remove one first, requestId: 3f0c9a52-6b1d-4c8e-9a41-2f8e5c7d1b90, timestamp: "2026-12-11T03:00:00Z" }
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /api/v1/watchlist/{symbol}:
+    delete:
+      tags: [watchlist]
+      summary: Remove a stock
+      description: Answers 204 also when the stock is not listed. Stored daily bars are kept; the others keep their order.
+      parameters:
+        - name: symbol
+          in: path
+          required: true
+          description: Ticker, any case; 1-10 characters of A-Z or `.`
+          schema: { type: string, pattern: "^[A-Za-z.]{1,10}$", example: NVDA }
+      responses:
+        "204":
+          description: Removed, or was not listed
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/RequestId" }
+        "400":
+          description: The symbol has characters other than A-Z or `.`, or is longer than 10
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/RequestId" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalError"
 components:
   securitySchemes:
     ApiKey:
@@ -410,6 +533,31 @@ components:
                   close: { type: number }
                   volume: { type: integer, format: int64 }
             source: { $ref: "#/components/schemas/Source" }
+    WatchlistItem:
+      type: object
+      required: [symbol, name, exchange, type, active, position, addedAt]
+      properties:
+        symbol: { type: string, example: NVDA }
+        name: { type: string, example: NVIDIA Corporation }
+        exchange: { type: string, example: NASDAQ }
+        type: { type: string, enum: [stock, etf, unknown] }
+        active: { type: boolean, description: "false once the stock is delisted: show it greyed out with no price, and offer to remove it" }
+        position: { type: integer, description: "Sort key, lowest first; may have gaps after a removal" }
+        addedAt: { type: string, format: date-time, description: UTC, RFC 3339 }
+    WatchlistEnvelope:
+      type: object
+      properties:
+        data:
+          type: object
+          required: [items]
+          properties:
+            items:
+              type: array
+              items: { $ref: "#/components/schemas/WatchlistItem" }
+    WatchlistItemEnvelope:
+      type: object
+      properties:
+        data: { $ref: "#/components/schemas/WatchlistItem" }
     Source:
       type: object
       required: [provider, asOfTime, delayed]
@@ -432,7 +580,7 @@ components:
           properties:
             code:
               type: string
-              enum: [INVALID_PARAMETER, AUTH_INVALID_API_KEY, RESOURCE_NOT_FOUND, INTERNAL_ERROR, SERVICE_UNAVAILABLE]
+              enum: [INVALID_PARAMETER, AUTH_INVALID_API_KEY, RESOURCE_NOT_FOUND, INTERNAL_ERROR, SERVICE_UNAVAILABLE, WATCHLIST_FULL]
             message: { type: string, description: Human text; never contains internals }
             details:
               type: array

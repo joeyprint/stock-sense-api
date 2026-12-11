@@ -8,9 +8,9 @@ One commit per numbered group, each shown for review before committing.
 
 ## 2. List, add, remove (commit 1)
 
-- [ ] 2.1 Add `internal/store/queries/watchlist.sql` (list, find, count with lock, insert at end, delete) and `make generate`
-- [ ] 2.2 Add `GET`, `POST`, `DELETE /api/v1/watchlist` with backfill on add (Decisions 3, 4, 8) and `CodeWatchlistFull`; verify DB and handler tests: 201 then 200 on re-add, position at end, 404 unknown and inactive, 409 at 50, 400 bad body / missing / bad symbol, delete listed and not listed, inactive shown with `active: false`, backfill stores bars, Alpaca down still 201 with a Warn log
-- [ ] 2.3 Update `openapi.yaml` (routes, `WatchlistEnvelope`, `WatchlistItemEnvelope`, `WATCHLIST_FULL`) and add Bruno `watchlist/` requests; verify the spec parses with all refs
+- [x] 2.1 Add `internal/store/queries/watchlist.sql` (list, find, count with lock, insert at end, delete) and `make generate`
+- [x] 2.2 Add `GET`, `POST`, `DELETE /api/v1/watchlist` with backfill on add (Decisions 3, 4, 8) and `CodeWatchlistFull`; verify DB and handler tests: 201 then 200 on re-add, position at end, 404 unknown and inactive, 409 at 50, 400 bad body / missing / bad symbol, delete listed and not listed, inactive shown with `active: false`, backfill stores bars, Alpaca down still 201 with a Warn log
+- [x] 2.3 Update `openapi.yaml` (routes, `WatchlistEnvelope`, `WatchlistItemEnvelope`, `WATCHLIST_FULL`) and add Bruno `watchlist/` requests; verify the spec parses with all refs
 
 ## 3. Reorder (commit 2)
 

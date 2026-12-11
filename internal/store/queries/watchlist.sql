@@ -1,0 +1,28 @@
+-- name: ListWatchlist :many
+SELECT watchlist_items.symbol, symbols.name, symbols.exchange, symbols.type, symbols.active,
+       watchlist_items.position, watchlist_items.added_at
+FROM watchlist_items
+JOIN symbols ON symbols.symbol = watchlist_items.symbol
+ORDER BY watchlist_items.position, watchlist_items.added_at;
+
+-- name: GetWatchlistItem :one
+SELECT watchlist_items.symbol, symbols.name, symbols.exchange, symbols.type, symbols.active,
+       watchlist_items.position, watchlist_items.added_at
+FROM watchlist_items
+JOIN symbols ON symbols.symbol = watchlist_items.symbol
+WHERE watchlist_items.symbol = @symbol;
+
+-- name: LockWatchlist :exec
+-- Held until the transaction ends, so two adds cannot both pass the size check.
+LOCK TABLE watchlist_items IN SHARE ROW EXCLUSIVE MODE;
+
+-- name: CountWatchlist :one
+SELECT count(*) FROM watchlist_items;
+
+-- name: AddWatchlistItem :exec
+-- New stocks go to the end.
+INSERT INTO watchlist_items (symbol, position)
+SELECT @symbol, COALESCE(max(position) + 1, 0) FROM watchlist_items;
+
+-- name: RemoveWatchlistItem :exec
+DELETE FROM watchlist_items WHERE symbol = @symbol;

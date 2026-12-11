@@ -81,8 +81,8 @@ Every step that adds a route also ends with: `openapi.yaml` updated, Bruno reque
 ### B5 Watchlist · `in progress`
 Plan: OpenSpec change `watchlist` (approved 11 Dec 2026). No `note` in the API; `{ items }` shape so B6 can add `quote`.
 - [x] `watchlist_items` table (in migration 00001)
-- [ ] `GET` / `POST` / `DELETE /api/v1/watchlist`: adding twice answers 200, new stocks at the end, at most 50 (409 `WATCHLIST_FULL`), inactive stocks stay with `active: false`
-- [ ] Backfill 2 years of SIP daily bars when a symbol is added (moved from B4); a failure still adds and logs
+- [x] `GET` / `POST` / `DELETE /api/v1/watchlist`: adding twice answers 200, new stocks at the end, at most 50 (409 `WATCHLIST_FULL`), inactive stocks stay with `active: false`
+- [x] Backfill 2 years of SIP daily bars when a symbol is added (moved from B4); a failure still adds and logs
 - [ ] `PATCH /api/v1/watchlist/order`: must list every symbol once, else 400 `MISMATCH`
 - [ ] `update-daily-bars` backfills watchlist stocks that have no bars (safety net)
 - [ ] Tests

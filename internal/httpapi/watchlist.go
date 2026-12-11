@@ -1,0 +1,83 @@
+package httpapi
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"strings"
+
+	"stock-sense-api/internal/watchlist"
+)
+
+// Watchlister keeps the user's watchlist; tests pass a fake.
+type Watchlister interface {
+	List(ctx context.Context) ([]watchlist.Item, error)
+	Add(ctx context.Context, symbol string) (item watchlist.Item, created bool, providerErr, err error)
+	Remove(ctx context.Context, symbol string) error
+}
+
+type watchlistItems struct {
+	Items []watchlist.Item `json:"items"`
+}
+
+func (server *Server) listWatchlist(w http.ResponseWriter, r *http.Request) {
+	items, err := server.watchlist.List(r.Context())
+	if err != nil {
+		server.internalError(w, "list watchlist", err)
+		return
+	}
+	OK(w, watchlistItems{Items: items})
+}
+
+func (server *Server) addToWatchlist(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Symbol *string `json:"symbol"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<10)).Decode(&body); err != nil {
+		InvalidParams(w, `body must be JSON like {"symbol":"NVDA"}`, []FieldError{{Field: "body", Reason: ReasonInvalidFormat}})
+		return
+	}
+	if body.Symbol == nil || strings.TrimSpace(*body.Symbol) == "" {
+		InvalidParams(w, "symbol is required", []FieldError{{Field: "symbol", Reason: ReasonRequired}})
+		return
+	}
+	symbol := strings.ToUpper(strings.TrimSpace(*body.Symbol))
+	if !symbolPattern.MatchString(symbol) {
+		InvalidParams(w, "symbol must be 1-10 characters of A-Z or .", []FieldError{{Field: "symbol", Reason: ReasonInvalidFormat}})
+		return
+	}
+	item, created, providerErr, err := server.watchlist.Add(r.Context(), symbol)
+	switch {
+	case errors.Is(err, watchlist.ErrSymbolNotFound):
+		Error(w, http.StatusNotFound, CodeResourceNotFound, "no active symbol "+symbol)
+		return
+	case errors.Is(err, watchlist.ErrFull):
+		Error(w, http.StatusConflict, CodeWatchlistFull, "the watchlist already holds 50 stocks; remove one first")
+		return
+	case err != nil:
+		server.internalError(w, "add to watchlist", err)
+		return
+	}
+	if providerErr != nil {
+		server.log.Warn("daily bar backfill failed; update-daily-bars will retry", "requestId", w.Header().Get(requestIDHeader), "symbol", symbol, "err", providerErr)
+	}
+	status := http.StatusOK
+	if created {
+		status = http.StatusCreated
+	}
+	writeJSON(w, status, envelope{Data: item})
+}
+
+func (server *Server) removeFromWatchlist(w http.ResponseWriter, r *http.Request) {
+	symbol := strings.ToUpper(r.PathValue("symbol"))
+	if !symbolPattern.MatchString(symbol) {
+		InvalidParams(w, "symbol must be 1-10 characters of A-Z or .", []FieldError{{Field: "symbol", Reason: ReasonInvalidFormat}})
+		return
+	}
+	if err := server.watchlist.Remove(r.Context(), symbol); err != nil {
+		server.internalError(w, "remove from watchlist", err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
