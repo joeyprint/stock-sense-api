@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -157,5 +158,49 @@ func TestFullWatchlist(t *testing.T) {
 	}
 	if _, created, _, err := service.Add(ctx, "TAA"); err != nil || created {
 		t.Fatalf("re-adding a listed stock on a full list: created %v err %v, want 200", created, err)
+	}
+}
+
+func TestReorder(t *testing.T) {
+	service, _, _ := newTestService(t)
+	ctx := context.Background()
+	if items, err := service.Reorder(ctx, []string{}); err != nil || len(items) != 0 {
+		t.Fatalf("empty reorder on an empty list = %v err %v", items, err)
+	}
+	for _, symbol := range []string{"NVDA", "SPY"} {
+		if _, _, _, err := service.Add(ctx, symbol); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := service.Remove(ctx, "NVDA"); err != nil { // leaves a gap at position 0
+		t.Fatal(err)
+	}
+	if _, _, _, err := service.Add(ctx, "NVDA"); err != nil {
+		t.Fatal(err)
+	}
+
+	items, err := service.Reorder(ctx, []string{"NVDA", "SPY"})
+	if err != nil || len(items) != 2 || items[0].Symbol != "NVDA" || items[0].Position != 0 || items[1].Symbol != "SPY" || items[1].Position != 1 {
+		t.Fatalf("reorder = %+v err %v", items, err)
+	}
+
+	for _, testCase := range []struct {
+		sent        []string
+		wantMessage string
+	}{
+		{[]string{"SPY"}, "missing NVDA"},
+		{[]string{"SPY", "NVDA", "TSLA"}, "extra TSLA"},
+		{[]string{"SPY", "NVDA", "SPY"}, "repeated SPY"},
+		{[]string{"SPY", "SPY", "TSLA"}, "missing NVDA; extra TSLA; repeated SPY"},
+	} {
+		_, err := service.Reorder(ctx, testCase.sent)
+		var mismatch *MismatchError
+		if !errors.As(err, &mismatch) || !strings.HasSuffix(err.Error(), testCase.wantMessage) {
+			t.Fatalf("reorder %v err = %v, want mismatch ending %q", testCase.sent, err, testCase.wantMessage)
+		}
+	}
+	items, _ = service.List(ctx)
+	if items[0].Symbol != "NVDA" || items[1].Symbol != "SPY" {
+		t.Fatalf("a rejected reorder changed the order: %+v", items)
 	}
 }

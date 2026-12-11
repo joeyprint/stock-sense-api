@@ -15,6 +15,7 @@ type Watchlister interface {
 	List(ctx context.Context) ([]watchlist.Item, error)
 	Add(ctx context.Context, symbol string) (item watchlist.Item, created bool, providerErr, err error)
 	Remove(ctx context.Context, symbol string) error
+	Reorder(ctx context.Context, symbols []string) ([]watchlist.Item, error)
 }
 
 type watchlistItems struct {
@@ -80,4 +81,32 @@ func (server *Server) removeFromWatchlist(w http.ResponseWriter, r *http.Request
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func (server *Server) reorderWatchlist(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Symbols []string `json:"symbols"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(&body); err != nil {
+		InvalidParams(w, `body must be JSON like {"symbols":["SPY","NVDA"]}`, []FieldError{{Field: "body", Reason: ReasonInvalidFormat}})
+		return
+	}
+	if body.Symbols == nil {
+		InvalidParams(w, "symbols is required", []FieldError{{Field: "symbols", Reason: ReasonRequired}})
+		return
+	}
+	for index, symbol := range body.Symbols {
+		body.Symbols[index] = strings.ToUpper(strings.TrimSpace(symbol))
+	}
+	items, err := server.watchlist.Reorder(r.Context(), body.Symbols)
+	var mismatch *watchlist.MismatchError
+	if errors.As(err, &mismatch) {
+		InvalidParams(w, mismatch.Error(), []FieldError{{Field: "symbols", Reason: ReasonMismatch}})
+		return
+	}
+	if err != nil {
+		server.internalError(w, "reorder watchlist", err)
+		return
+	}
+	OK(w, watchlistItems{Items: items})
 }

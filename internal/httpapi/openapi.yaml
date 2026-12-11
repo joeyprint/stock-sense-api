@@ -351,6 +351,54 @@ paths:
                 error: { code: WATCHLIST_FULL, message: the watchlist already holds 50 stocks; remove one first, requestId: 3f0c9a52-6b1d-4c8e-9a41-2f8e5c7d1b90, timestamp: "2026-12-11T03:00:00Z" }
         "500":
           $ref: "#/components/responses/InternalError"
+  /api/v1/watchlist/order:
+    patch:
+      tags: [watchlist]
+      summary: Save a new order
+      description: |
+        Send every listed symbol exactly once, in the new order (any case); each `position` becomes its index.
+        A list that is missing a symbol, has an extra one, or repeats one answers 400 `MISMATCH` and changes nothing:
+        another tab probably changed the list, so fetch `GET /api/v1/watchlist` again.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [symbols]
+              properties:
+                symbols: { type: array, items: { type: string }, example: [SPY, NVDA] }
+      responses:
+        "200":
+          description: The list in its new order
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/RequestId" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WatchlistEnvelope" }
+              example:
+                data:
+                  items:
+                    - { symbol: SPY, name: State Street SPDR S&P 500 ETF Trust, exchange: ARCA, type: etf, active: true, position: 0, addedAt: "2026-12-10T09:15:00Z" }
+                    - { symbol: NVDA, name: NVIDIA Corporation, exchange: NASDAQ, type: stock, active: true, position: 1, addedAt: "2026-12-10T09:12:00Z" }
+        "400":
+          description: The body is not JSON, `symbols` is missing, or `symbols` does not match the watchlist
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/RequestId" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              example:
+                error:
+                  code: INVALID_PARAMETER
+                  message: "symbols must list every watchlist symbol once: missing NVDA; extra TSLA"
+                  details: [{ field: symbols, reason: MISMATCH }]
+                  requestId: 3f0c9a52-6b1d-4c8e-9a41-2f8e5c7d1b90
+                  timestamp: "2026-12-11T03:00:00Z"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalError"
   /api/v1/watchlist/{symbol}:
     delete:
       tags: [watchlist]
@@ -570,7 +618,7 @@ components:
       required: [field, reason]
       properties:
         field: { type: string, description: Parameter name as the client sent it, example: query }
-        reason: { type: string, enum: [REQUIRED, TOO_LONG, NOT_A_NUMBER, OUT_OF_RANGE, INVALID_FORMAT] }
+        reason: { type: string, enum: [REQUIRED, TOO_LONG, NOT_A_NUMBER, OUT_OF_RANGE, INVALID_FORMAT, MISMATCH], description: "MISMATCH: a list in the body does not match stored data" }
     Error:
       type: object
       properties:

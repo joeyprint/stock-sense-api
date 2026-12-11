@@ -130,3 +130,37 @@ func (q *Queries) RemoveWatchlistItem(ctx context.Context, symbol string) error 
 	_, err := q.db.Exec(ctx, removeWatchlistItem, symbol)
 	return err
 }
+
+const reorderWatchlist = `-- name: ReorderWatchlist :exec
+UPDATE watchlist_items SET position = array_position($1::text[], symbol) - 1
+`
+
+// @symbols holds every listed symbol once (checked first); position becomes its index.
+func (q *Queries) ReorderWatchlist(ctx context.Context, symbols []string) error {
+	_, err := q.db.Exec(ctx, reorderWatchlist, symbols)
+	return err
+}
+
+const watchlistSymbols = `-- name: WatchlistSymbols :many
+SELECT symbol FROM watchlist_items
+`
+
+func (q *Queries) WatchlistSymbols(ctx context.Context) ([]string, error) {
+	rows, err := q.db.Query(ctx, watchlistSymbols)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var symbol string
+		if err := rows.Scan(&symbol); err != nil {
+			return nil, err
+		}
+		items = append(items, symbol)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}

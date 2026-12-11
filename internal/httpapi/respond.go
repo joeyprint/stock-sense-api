@@ -29,6 +29,7 @@ const (
 	ReasonNotANumber    = "NOT_A_NUMBER"
 	ReasonOutOfRange    = "OUT_OF_RANGE"
 	ReasonInvalidFormat = "INVALID_FORMAT"
+	ReasonMismatch      = "MISMATCH"
 )
 
 // FieldError names one bad request parameter, as the client sent it.

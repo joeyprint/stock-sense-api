@@ -26,3 +26,10 @@ SELECT @symbol, COALESCE(max(position) + 1, 0) FROM watchlist_items;
 
 -- name: RemoveWatchlistItem :exec
 DELETE FROM watchlist_items WHERE symbol = @symbol;
+
+-- name: WatchlistSymbols :many
+SELECT symbol FROM watchlist_items;
+
+-- name: ReorderWatchlist :exec
+-- @symbols holds every listed symbol once (checked first); position becomes its index.
+UPDATE watchlist_items SET position = array_position(@symbols::text[], symbol) - 1;

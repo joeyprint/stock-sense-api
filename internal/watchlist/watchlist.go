@@ -4,6 +4,9 @@ package watchlist
 import (
 	"context"
 	"errors"
+	"fmt"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -105,6 +108,74 @@ func (service *Service) Add(ctx context.Context, symbol string) (item Item, crea
 	}
 	providerErr, err = stocks.RefreshDailyBars(ctx, service.db, service.dailyBars, symbol, service.now())
 	return item, created, providerErr, err
+}
+
+// MismatchError says how a reorder list differs from the stored watchlist.
+type MismatchError struct {
+	Missing, Extra, Repeated []string
+}
+
+func (mismatch *MismatchError) Error() string {
+	var parts []string
+	for _, part := range []struct {
+		label   string
+		symbols []string
+	}{{"missing", mismatch.Missing}, {"extra", mismatch.Extra}, {"repeated", mismatch.Repeated}} {
+		if len(part.symbols) > 0 {
+			parts = append(parts, part.label+" "+strings.Join(part.symbols, ", "))
+		}
+	}
+	return fmt.Sprintf("symbols must list every watchlist symbol once: %s", strings.Join(parts, "; "))
+}
+
+// Reorder sets each listed symbol's position to its index in symbols, which must hold every
+// listed symbol exactly once; otherwise it returns *MismatchError and changes nothing.
+func (service *Service) Reorder(ctx context.Context, symbols []string) (items []Item, err error) {
+	err = pgx.BeginFunc(ctx, service.db, func(tx pgx.Tx) error {
+		store := queries.New(tx)
+		if err := store.LockWatchlist(ctx); err != nil {
+			return err
+		}
+		stored, err := store.WatchlistSymbols(ctx)
+		if err != nil {
+			return err
+		}
+		if mismatch := compare(stored, symbols); mismatch != nil {
+			return mismatch
+		}
+		return store.ReorderWatchlist(ctx, symbols)
+	})
+	if err != nil {
+		return nil, err
+	}
+	return service.List(ctx)
+}
+
+// compare returns nil when sent holds every stored symbol exactly once.
+func compare(stored, sent []string) *MismatchError {
+	mismatch := &MismatchError{}
+	seen := map[string]bool{}
+	for _, symbol := range sent {
+		switch {
+		case seen[symbol]:
+			if !slices.Contains(mismatch.Repeated, symbol) {
+				mismatch.Repeated = append(mismatch.Repeated, symbol)
+			}
+		case !slices.Contains(stored, symbol):
+			mismatch.Extra = append(mismatch.Extra, symbol)
+		}
+		seen[symbol] = true
+	}
+	for _, symbol := range stored {
+		if !seen[symbol] {
+			mismatch.Missing = append(mismatch.Missing, symbol)
+		}
+	}
+	slices.Sort(mismatch.Missing)
+	if len(mismatch.Missing)+len(mismatch.Extra)+len(mismatch.Repeated) == 0 {
+		return nil
+	}
+	return mismatch
 }
 
 // Remove deletes symbol from the list; a symbol not listed is not an error.

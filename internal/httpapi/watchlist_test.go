@@ -35,6 +35,11 @@ func (fake *fakeWatchlist) Add(_ context.Context, symbol string) (watchlist.Item
 	return fake.items[0], fake.created, fake.providerErr, fake.err
 }
 
+func (fake *fakeWatchlist) Reorder(_ context.Context, symbols []string) ([]watchlist.Item, error) {
+	fake.gotSymbol = strings.Join(symbols, ",")
+	return fake.items, fake.err
+}
+
 func (fake *fakeWatchlist) Remove(_ context.Context, symbol string) error {
 	fake.gotSymbol = symbol
 	return fake.err
@@ -136,4 +141,35 @@ func TestRemoveFromWatchlist(t *testing.T) {
 	if bad.Code != http.StatusBadRequest || !strings.Contains(bad.Body.String(), `"reason":"INVALID_FORMAT"`) {
 		t.Fatalf("status %d body %s", bad.Code, bad.Body)
 	}
+}
+
+func TestReorderWatchlist(t *testing.T) {
+	fake := &fakeWatchlist{items: []watchlist.Item{delisted}}
+	recorder := send(watchlistServer(fake, io.Discard), http.MethodPatch, "/api/v1/watchlist/order", `{"symbols":["spy"," nvda "]}`)
+	if recorder.Code != http.StatusOK || !strings.Contains(recorder.Body.String(), `{"data":{"items":[{"symbol":"GONE"`) || fake.gotSymbol != "SPY,NVDA" {
+		t.Fatalf("status %d body %s symbols %q", recorder.Code, recorder.Body, fake.gotSymbol)
+	}
+}
+
+func TestReorderWatchlistErrors(t *testing.T) {
+	mismatch := &watchlist.MismatchError{Missing: []string{"NVDA"}, Extra: []string{"TSLA"}}
+	for _, testCase := range []struct {
+		name, body  string
+		err         error
+		wantDetails string
+		wantMessage string
+	}{
+		{"not JSON", `[`, nil, `[{"field":"body","reason":"INVALID_FORMAT"}]`, ""},
+		{"no symbols", `{}`, nil, `[{"field":"symbols","reason":"REQUIRED"}]`, ""},
+		{"mismatch", `{"symbols":["SPY","TSLA"]}`, mismatch, `[{"field":"symbols","reason":"MISMATCH"}]`, "missing NVDA; extra TSLA"},
+	} {
+		t.Run(testCase.name, func(t *testing.T) {
+			recorder := send(watchlistServer(&fakeWatchlist{err: testCase.err}, io.Discard), http.MethodPatch, "/api/v1/watchlist/order", testCase.body)
+			if recorder.Code != http.StatusBadRequest || !strings.Contains(recorder.Body.String(), `"details":`+testCase.wantDetails) || !strings.Contains(recorder.Body.String(), testCase.wantMessage) {
+				t.Fatalf("status %d body %s", recorder.Code, recorder.Body)
+			}
+		})
+	}
+	failed := send(watchlistServer(&fakeWatchlist{err: errors.New("deadlock detected")}, io.Discard), http.MethodPatch, "/api/v1/watchlist/order", `{"symbols":[]}`)
+	assertError(t, failed, http.StatusInternalServerError, CodeInternalError)
 }

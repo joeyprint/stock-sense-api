@@ -14,7 +14,7 @@ One commit per numbered group, each shown for review before committing.
 
 ## 3. Reorder (commit 2)
 
-- [ ] 3.1 Add `PATCH /api/v1/watchlist/order` (Decision 6) and the `MISMATCH` reason; verify tests: new order saved, missing / extra / repeated each 400 with the names in the message and order unchanged, empty list on an empty watchlist; `openapi.yaml` and Bruno
+- [x] 3.1 Add `PATCH /api/v1/watchlist/order` (Decision 6) and the `MISMATCH` reason; verify tests: new order saved, missing / extra / repeated each 400 with the names in the message and order unchanged, empty list on an empty watchlist; `openapi.yaml` and Bruno
 
 ## 4. Job safety net (commit 3)
 

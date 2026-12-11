@@ -46,6 +46,7 @@ func (server *Server) Handler() http.Handler {
 	api.HandleFunc("GET /api/v1/watchlist", server.listWatchlist)
 	api.HandleFunc("POST /api/v1/watchlist", server.addToWatchlist)
 	api.HandleFunc("DELETE /api/v1/watchlist/{symbol}", server.removeFromWatchlist)
+	api.HandleFunc("PATCH /api/v1/watchlist/order", server.reorderWatchlist)
 	api.HandleFunc("/api/", notFound)
 	mux.Handle("/api/", server.requireKey(api))
 
