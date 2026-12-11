@@ -4,8 +4,8 @@
 
 ## 2. Rate limiter (commit 1)
 
-- [ ] 2.1 Token-bucket limiter per provider client (Alpaca 200/min, Finnhub 60/min) with `golang.org/x/time/rate`
-- [ ] 2.2 429 retry once after the reset hint; tests with a fake server
+- [x] 2.1 Token-bucket limiter per provider client (Alpaca 200/min, Finnhub 60/min) with `golang.org/x/time/rate`
+- [x] 2.2 429 retry once after the reset hint; tests with a fake server
 
 ## 3. Quotes (commit 2)
 

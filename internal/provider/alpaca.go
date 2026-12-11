@@ -32,7 +32,6 @@ func NewAlpaca(baseURL, keyID, secretKey string) *Alpaca {
 }
 
 // Assets lists every active US equity in one unpaginated response (~14k assets, ~6.5 MB).
-// shortcut: no rate limiter, one request per run; B6 adds the token bucket.
 func (client *Alpaca) Assets(ctx context.Context) ([]Asset, error) {
 	var assets []Asset
 	if err := client.getJSON(ctx, "/v2/assets?status=active&asset_class=us_equity", &assets); err != nil {
@@ -56,7 +55,6 @@ type Bar struct {
 // A daily bar's close is the official regular-session close; its volume includes extended hours.
 // Call it on a client built with the data API URL. Keep end at least 15 minutes old (free SIP plan):
 // it is sent as a full time because an end date of today is refused with 403.
-// shortcut: no rate limiter, ~28 sequential requests per run; B6 adds the token bucket.
 func (client *Alpaca) DailyBars(ctx context.Context, symbols []string, start, end time.Time) (map[string][]Bar, error) {
 	return client.bars(ctx, symbols, "1Day", start, end)
 }
@@ -150,7 +148,7 @@ func (client *Alpaca) getJSON(ctx context.Context, pathAndQuery string, target a
 	}
 	req.Header.Set("APCA-API-KEY-ID", client.keyID)
 	req.Header.Set("APCA-API-SECRET-KEY", client.secretKey)
-	resp, err := client.http.Do(req)
+	resp, err := send(ctx, client.http, alpacaLimiter, req)
 	if err != nil {
 		return err
 	}

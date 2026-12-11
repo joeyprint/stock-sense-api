@@ -32,14 +32,13 @@ func NewFinnhub(baseURL, token string) *Finnhub {
 
 // CompanyProfile returns the profile, or found = false when Finnhub answers an empty
 // object (ETFs on the free plan, unknown tickers).
-// shortcut: no rate limiter (free plan ~60/min); B6 adds the token bucket.
 func (client *Finnhub) CompanyProfile(ctx context.Context, symbol string) (profile CompanyProfile, found bool, err error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, client.baseURL+"/stock/profile2?symbol="+url.QueryEscape(symbol), nil)
 	if err != nil {
 		return CompanyProfile{}, false, err
 	}
 	req.Header.Set("X-Finnhub-Token", client.token) // a header keeps the token out of URLs and logs
-	resp, err := client.http.Do(req)
+	resp, err := send(ctx, client.http, finnhubLimiter, req)
 	if err != nil {
 		return CompanyProfile{}, false, fmt.Errorf("finnhub profile: %w", err)
 	}

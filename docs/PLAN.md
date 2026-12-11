@@ -92,7 +92,7 @@ Plan: OpenSpec change `watchlist` (approved 11 Dec 2026). No `note` in the API; 
 ### B6 Quotes + ops · `in progress`
 Plan: OpenSpec change `watchlist-quotes` (approved 11 Dec 2026). Pagination like search; `quote` only for the page; one `source` in `data`; POST and PATCH answer with quotes.
 - [x] Agree request/response (pagination, `quote`, `source`)
-- [ ] Token-bucket limiter per provider (`golang.org/x/time/rate`) with 429 retry
+- [x] Token-bucket limiter per provider (`golang.org/x/time/rate`) with 429 retry: one bucket per provider for the whole process, burst = per-minute limit
 - [ ] `stocks` quotes for many symbols: parallel minute bars through the details cache, one multi-symbol daily top-up a minute
 - [ ] `GET /api/v1/watchlist?page=&pageSize=` with `quote` on each item (default 10, max 50); POST and PATCH answer with quotes; replaces the planned `/quotes` route
 - [ ] `go run ./cmd/worker daily` runs sync-symbols, update-dollar-volume, update-daily-bars in order
