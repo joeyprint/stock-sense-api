@@ -22,4 +22,4 @@ One commit per numbered group, each shown for review before committing.
 
 ## 5. Check (commit 4)
 
-- [ ] 5.1 Done when (docs/PLAN.md B5): live add, remove and reorder, restart the API, same list and order; a never-viewed stock has bars after add; `make lint test-all` passes; tick B5 in docs/PLAN.md and the artifact `PROG`, set the watchlist `EP` entries to `done:1` matching `openapi.yaml`
+- [x] 5.1 Done when (docs/PLAN.md B5): live add, remove and reorder, restart the API, same list and order; a never-viewed stock has bars after add; `make lint test-all` passes; tick B5 in docs/PLAN.md and the artifact `PROG`, set the watchlist `EP` entries to `done:1` matching `openapi.yaml`

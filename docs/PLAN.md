@@ -78,15 +78,15 @@ Every step that adds a route also ends with: `openapi.yaml` updated, Bruno reque
 - [x] `update-daily-bars` job for every symbol with stored bars, 100 per Alpaca call
 - [x] Done when: every range works, no duplicate or missing bars, within rate limits (10 Dec 2026: all six ranges 200, sorted and unique, 1D 82 bars 04:00–10:45 New York with none missing, daily first close = `changes` reference, repeat calls 2–5 ms from cache)
 
-### B5 Watchlist · `in progress`
+### B5 Watchlist · `done`
 Plan: OpenSpec change `watchlist` (approved 11 Dec 2026). No `note` in the API; `{ items }` shape so B6 can add `quote`.
 - [x] `watchlist_items` table (in migration 00001)
 - [x] `GET` / `POST` / `DELETE /api/v1/watchlist`: adding twice answers 200, new stocks at the end, at most 50 (409 `WATCHLIST_FULL`), inactive stocks stay with `active: false`
 - [x] Backfill 2 years of SIP daily bars when a symbol is added (moved from B4); a failure still adds and logs
 - [x] `PATCH /api/v1/watchlist/order`: must list every symbol once, else 400 `MISMATCH`
 - [x] `update-daily-bars` backfills watchlist stocks that have no bars (safety net)
-- [ ] Tests
-- [ ] Done when: add, remove, reorder persist across restarts
+- [x] Tests
+- [x] Done when: add, remove, reorder persist across restarts. Passed 11 Dec 2026: AMZN (never viewed) added 201 with 501 daily bars in 1.2 s; reorder SPY, AMZN, NVDA, AAPL; remove NVDA; after an API restart the list was SPY, AMZN, AAPL in the same order; no warnings; `make lint test-all` passes
 
 ### B6 Quotes + ops · `todo`
 - [ ] `quote` on each `GET /api/v1/watchlist` item (`last`, `changePercent`, 1-month sparkline): one multi-symbol SIP bars request, follow `next_page_token`; replaces the planned `/quotes` route
