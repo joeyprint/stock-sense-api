@@ -128,7 +128,7 @@ func (service *Service) Details(ctx context.Context, symbol string) (details Det
 	}
 	closes, err := store.DailyClosesSince(ctx, queries.DailyClosesSinceParams{
 		Symbol: symbol,
-		Since:  pgtype.Date{Time: civilDate(now).AddDate(-1, 0, -14), Valid: true},
+		Since:  closesSince(now),
 	})
 	if err != nil {
 		return Details{}, nil, err
@@ -145,27 +145,42 @@ func (service *Service) Details(ctx context.Context, symbol string) (details Det
 	}
 	details.Source.Delayed = details.Source.Delayed || tradingActive(latest, now)
 
-	var cutoff time.Time
-	switch {
-	case latest != nil && latest.found:
-		details.Price = &Price{Last: latest.bar.Close, Time: latest.bar.Time.UTC()}
-		cutoff = previousCloseCutoff(latest.bar.Time)
-	case len(closes) > 0: // no minute bar (Alpaca down or none in 7 days): newest stored daily close
-		newest := closes[len(closes)-1]
-		closeTime := time.Date(newest.Date.Time.Year(), newest.Date.Time.Month(), newest.Date.Time.Day(), 16, 0, 0, 0, newYork)
-		details.Price = &Price{Last: newest.Close, Time: closeTime.UTC()}
-		cutoff = newest.Date.Time
-	}
+	details.Price = latestPrice(latest, closes)
 	if details.Price == nil {
 		details.Changes = rangeChanges(nil, 0, nil, civilDate(now))
 	} else {
-		if previous, found := closeBefore(closes, cutoff); found {
-			details.Price.PreviousClose = &previous
-		}
 		details.Changes = rangeChanges(closes, details.Price.Last, details.Price.PreviousClose, civilDate(details.Price.Time))
 		details.Source.AsOfTime = &details.Price.Time
 	}
 	return details, appendErr(alpacaErrs, finnhubErr), nil
+}
+
+// latestPrice is the newest SIP minute bar, or without one (Alpaca down or no trade in 7 days) the
+// newest stored daily close, with the close the 1D change compares against. Nil when there is neither.
+func latestPrice(latest *minuteBar, closes []queries.DailyClosesSinceRow) *Price {
+	var price *Price
+	var cutoff time.Time
+	switch {
+	case latest != nil && latest.found:
+		price = &Price{Last: latest.bar.Close, Time: latest.bar.Time.UTC()}
+		cutoff = previousCloseCutoff(latest.bar.Time)
+	case len(closes) > 0:
+		newest := closes[len(closes)-1]
+		closeTime := time.Date(newest.Date.Time.Year(), newest.Date.Time.Month(), newest.Date.Time.Day(), 16, 0, 0, 0, newYork)
+		price = &Price{Last: newest.Close, Time: closeTime.UTC()}
+		cutoff = newest.Date.Time
+	default:
+		return nil
+	}
+	if previous, found := closeBefore(closes, cutoff); found {
+		price.PreviousClose = &previous
+	}
+	return price
+}
+
+// closesSince is the window Details and Quotes read: enough for 1Y plus two weeks of holidays.
+func closesSince(now time.Time) pgtype.Date {
+	return pgtype.Date{Time: civilDate(now).AddDate(-1, 0, -14), Valid: true}
 }
 
 // activeTradingWindow: while anything trades (any session) the newest SIP bar is about 15 minutes old;

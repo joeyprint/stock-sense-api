@@ -9,8 +9,8 @@
 
 ## 3. Quotes (commit 2)
 
-- [ ] 3.1 `stocks.Service.Quotes(ctx, symbols)`: parallel minute bars through the shared cache, one multi-symbol daily top-up a minute, previous close, 1D percent, 1M sparkline, source
-- [ ] 3.2 Tests: same numbers as details, Alpaca down, no data, cache within 60 s
+- [x] 3.1 `stocks.Service.Quotes(ctx, symbols)`: parallel minute bars through the shared cache, one multi-symbol daily top-up a minute, previous close, 1D percent, 1M sparkline, source
+- [x] 3.2 Tests: same numbers as details, Alpaca down, no data, cache within 60 s
 
 ## 4. Watchlist pagination and quote (commit 3)
 

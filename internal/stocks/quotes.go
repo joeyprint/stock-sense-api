@@ -1,0 +1,141 @@
+package stocks
+
+import (
+	"cmp"
+	"context"
+	"sync"
+	"time"
+
+	"stock-sense-api/internal/store/queries"
+)
+
+// Quote is one watchlist row's price; it matches the details page's price and 1D change.
+type Quote struct {
+	Last          float64   `json:"last"`
+	Time          time.Time `json:"time"`
+	PreviousClose *float64  `json:"previousClose"`
+	ChangePercent *float64  `json:"changePercent"`
+	Sparkline     []float64 `json:"sparkline"` // daily closes from the 1M reference day, oldest first
+}
+
+// Quotes prices many active symbols at once: stored daily bars are topped up in one Alpaca request
+// (at most once a minute per symbol) and the newest minute bars are fetched in parallel through the
+// details cache. A symbol with no price data is missing from quotes. Provider failures never fail
+// the call: they mark source.Delayed and come back in providerErrs; err is a database failure.
+func (service *Service) Quotes(ctx context.Context, symbols []string) (quotes map[string]*Quote, source Source, providerErrs []error, err error) {
+	now := service.now()
+	source = Source{Provider: "alpaca"}
+	providerErr, err := service.refreshDailyBarsOf(ctx, symbols, now)
+	if err != nil {
+		return nil, Source{}, nil, err
+	}
+	providerErrs = appendErr(providerErrs, providerErr)
+
+	latest := make([]*minuteBar, len(symbols))
+	var waitGroup sync.WaitGroup
+	var errsMutex sync.Mutex
+	for index, symbol := range symbols {
+		waitGroup.Go(func() {
+			bar, barErr := service.latestBar(ctx, symbol, now)
+			if barErr != nil {
+				if cached, found := service.latestBars.last(symbol); found {
+					bar = &cached // stale beats nothing while Alpaca is down
+				}
+				errsMutex.Lock()
+				providerErrs = append(providerErrs, barErr)
+				errsMutex.Unlock()
+			}
+			latest[index] = bar
+		})
+	}
+	waitGroup.Wait()
+
+	store := queries.New(service.db)
+	quotes = make(map[string]*Quote, len(symbols))
+	for index, symbol := range symbols {
+		closes, err := store.DailyClosesSince(ctx, queries.DailyClosesSinceParams{Symbol: symbol, Since: closesSince(now)})
+		if err != nil {
+			return nil, Source{}, nil, err
+		}
+		price := latestPrice(latest[index], closes)
+		if price == nil {
+			continue
+		}
+		sessionDate := civilDate(price.Time)
+		quotes[symbol] = &Quote{
+			Last:          price.Last,
+			Time:          price.Time,
+			PreviousClose: price.PreviousClose,
+			ChangePercent: rangeChanges(nil, price.Last, price.PreviousClose, sessionDate)[0].Percent, // 1D
+			Sparkline:     sparkline(closes, sessionDate),
+		}
+		if source.AsOfTime == nil || price.Time.After(*source.AsOfTime) {
+			source.AsOfTime = &quotes[symbol].Time
+		}
+		source.Delayed = source.Delayed || tradingActive(latest[index], now)
+	}
+	source.Delayed = source.Delayed || len(providerErrs) > 0
+	return quotes, source, providerErrs, nil
+}
+
+// sparkline is the closes from the 1M reference close (the one the 1M change measures from) onward.
+func sparkline(closes []queries.DailyClosesSinceRow, sessionDate time.Time) []float64 {
+	cutoff := rangeCutoff("1M", sessionDate)
+	start := 0
+	for index := len(closes) - 1; index >= 0; index-- {
+		if closes[index].Date.Time.Before(cutoff) {
+			start = index
+			break
+		}
+	}
+	points := make([]float64, 0, len(closes)-start)
+	for _, row := range closes[start:] {
+		points = append(points, row.Close)
+	}
+	return points
+}
+
+// refreshDailyBarsOf tops up the stored daily bars of symbols not refreshed in the last minute:
+// one Alpaca request from the oldest newest-stored date. A symbol with no bars yet gets its own
+// 2-year backfill, like the details page.
+func (service *Service) refreshDailyBarsOf(ctx context.Context, symbols []string, now time.Time) (providerErr, err error) {
+	store := queries.New(service.db)
+	var stale []string
+	var start time.Time
+	for _, symbol := range symbols {
+		if _, refreshed := service.barsRefreshed.get(symbol, now); refreshed {
+			continue
+		}
+		newest, err := store.NewestDailyBarDate(ctx, symbol)
+		if err != nil {
+			return nil, err
+		}
+		if !newest.Valid {
+			backfillErr, err := service.refreshDailyBars(ctx, symbol, now)
+			if err != nil {
+				return nil, err
+			}
+			providerErr = cmp.Or(providerErr, backfillErr)
+			continue
+		}
+		newestStart := time.Date(newest.Time.Year(), newest.Time.Month(), newest.Time.Day(), 0, 0, 0, 0, newYork)
+		if start.IsZero() || newestStart.Before(start) {
+			start = newestStart
+		}
+		stale = append(stale, symbol)
+	}
+	if len(stale) == 0 {
+		return providerErr, nil
+	}
+	barsBySymbol, fetchErr := service.dailyBars.DailyBars(ctx, stale, start, now.Add(-sipDelay))
+	if fetchErr != nil {
+		return cmp.Or(providerErr, fetchErr), nil
+	}
+	for _, symbol := range stale {
+		if err := SaveDailyBars(ctx, service.db, symbol, barsBySymbol[symbol]); err != nil {
+			return nil, err
+		}
+		service.barsRefreshed.put(symbol, struct{}{}, now)
+	}
+	return providerErr, nil
+}

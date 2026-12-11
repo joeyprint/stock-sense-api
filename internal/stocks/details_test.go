@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"sync"
 	"testing"
 	"time"
 
@@ -12,10 +13,12 @@ import (
 )
 
 type fakeMinuteBars struct {
-	bar   provider.Bar
-	found bool
-	err   error
-	calls int
+	mu       sync.Mutex // Quotes calls LatestMinuteBar in parallel
+	bar      provider.Bar
+	found    bool
+	err      error
+	calls    int
+	noBarFor map[string]bool // symbols answered "not found"
 
 	intraday      map[string][]provider.Bar // by timeframe
 	intradayErr   error
@@ -38,8 +41,13 @@ func (fake *fakeMinuteBars) IntradayBars(_ context.Context, _ string, timeframe 
 	return bars, nil
 }
 
-func (fake *fakeMinuteBars) LatestMinuteBar(context.Context, string, time.Time) (provider.Bar, bool, error) {
+func (fake *fakeMinuteBars) LatestMinuteBar(_ context.Context, symbol string, _ time.Time) (provider.Bar, bool, error) {
+	fake.mu.Lock()
+	defer fake.mu.Unlock()
 	fake.calls++
+	if fake.noBarFor[symbol] {
+		return provider.Bar{}, false, fake.err
+	}
 	return fake.bar, fake.found, fake.err
 }
 
