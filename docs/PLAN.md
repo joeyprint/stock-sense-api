@@ -95,7 +95,7 @@ Plan: OpenSpec change `watchlist-quotes` (approved 11 Dec 2026). Pagination like
 - [x] Token-bucket limiter per provider (`golang.org/x/time/rate`) with 429 retry: one bucket per provider for the whole process, burst = per-minute limit
 - [x] `stocks` quotes for many symbols: parallel minute bars through the details cache, one multi-symbol daily top-up a minute
 - [x] `GET /api/v1/watchlist?page=&pageSize=` with `quote` on each item (default 10, max 50); POST and PATCH answer with quotes; replaces the planned `/quotes` route. Live 11 Dec 2026, 20 stocks: 0.41 s when the 60 s cache has expired but Alpaca connections are open, 1.05 s on the first load after a restart (new TLS connections, ~0.5 s each from Bangkok), 15 ms cached
-- [ ] `go run ./cmd/worker daily` runs sync-symbols, update-dollar-volume, update-daily-bars in order
+- [x] `go run ./cmd/worker daily` runs sync-symbols, update-dollar-volume, update-daily-bars in order, stopping at the first failure. Live 11 Dec 2026: 23 s (13,282 symbols, 13,265 dollar volumes, 23 daily bars)
 - [x] Structured request logs (slog JSON)
 - [x] OpenAPI covers every route (checked 11 Dec 2026)
 - [ ] Done when: 20-symbol watchlist loads in one call under 500 ms

@@ -20,7 +20,7 @@
 
 ## 5. Daily command (commit 4)
 
-- [ ] 5.1 `go run ./cmd/worker daily` runs the three jobs in order and stops at the first failure; README
+- [x] 5.1 `go run ./cmd/worker daily` runs the three jobs in order and stops at the first failure; README
 
 ## 6. Done when
 

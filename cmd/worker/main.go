@@ -19,10 +19,37 @@ import (
 	"stock-sense-api/internal/store"
 )
 
-var jobs = map[string]func(ctx context.Context, cfg config.Config, db *store.Store, log *slog.Logger) error{
+type jobFunc func(ctx context.Context, cfg config.Config, db *store.Store, log *slog.Logger) error
+
+var jobs = map[string]jobFunc{
 	"sync-symbols":         syncSymbols,
 	"update-dollar-volume": updateDollarVolume,
 	"update-daily-bars":    updateDailyBars,
+	"daily":                daily,
+}
+
+type namedJob struct {
+	name string
+	run  jobFunc
+}
+
+// daily is what the scheduler calls each morning (B7): each job needs the one before it.
+func daily(ctx context.Context, cfg config.Config, db *store.Store, log *slog.Logger) error {
+	return runInOrder(ctx, cfg, db, log, []namedJob{
+		{"sync-symbols", syncSymbols},
+		{"update-dollar-volume", updateDollarVolume},
+		{"update-daily-bars", updateDailyBars},
+	})
+}
+
+// runInOrder stops at the first failing job, so the scheduler sees a failed run.
+func runInOrder(ctx context.Context, cfg config.Config, db *store.Store, log *slog.Logger, steps []namedJob) error {
+	for _, step := range steps {
+		if err := step.run(ctx, cfg, db, log); err != nil {
+			return fmt.Errorf("%s: %w", step.name, err)
+		}
+	}
+	return nil
 }
 
 func main() {

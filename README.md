@@ -51,6 +51,7 @@ If `API_KEY` is set, click **Authorize** and enter the key before trying request
 | `go run ./cmd/worker sync-symbols`   | sync active US stocks/ETFs from Alpaca into `symbols` (OTC excluded) |
 | `go run ./cmd/worker update-dollar-volume` | 20-day average dollar volume per symbol from Alpaca SIP bars (search ranking); run after `sync-symbols` |
 | `go run ./cmd/worker update-daily-bars` | top up SIP daily bars for every symbol already stored (charts, % changes); run after the US close |
+| `go run ./cmd/worker daily`          | run `sync-symbols`, `update-dollar-volume`, `update-daily-bars` in order, stopping at the first failure; the command to schedule each morning (B7) |
 
 Without `make`, load `.env` yourself, since the code only reads environment variables:
 
