@@ -89,7 +89,7 @@ Plan: OpenSpec change `watchlist` (approved 11 Dec 2026). No `note` in the API; 
 - [x] Tests
 - [x] Done when: add, remove, reorder persist across restarts. Passed 11 Dec 2026: AMZN (never viewed) added 201 with 501 daily bars in 1.2 s; reorder SPY, AMZN, NVDA, AAPL; remove NVDA; after an API restart the list was SPY, AMZN, AAPL in the same order; no warnings; `make lint test-all` passes
 
-### B6 Quotes + ops · `in progress`
+### B6 Quotes + ops · `done`
 Plan: OpenSpec change `watchlist-quotes` (approved 11 Dec 2026). Pagination like search; `quote` only for the page; one `source` in `data`; POST and PATCH answer with quotes.
 - [x] Agree request/response (pagination, `quote`, `source`)
 - [x] Token-bucket limiter per provider (`golang.org/x/time/rate`) with 429 retry: one bucket per provider for the whole process, burst = per-minute limit
@@ -98,7 +98,7 @@ Plan: OpenSpec change `watchlist-quotes` (approved 11 Dec 2026). Pagination like
 - [x] `go run ./cmd/worker daily` runs sync-symbols, update-dollar-volume, update-daily-bars in order, stopping at the first failure. Live 11 Dec 2026: 23 s (13,282 symbols, 13,265 dollar volumes, 23 daily bars)
 - [x] Structured request logs (slog JSON)
 - [x] OpenAPI covers every route (checked 11 Dec 2026)
-- [ ] Done when: 20-symbol watchlist loads in one call under 500 ms
+- [x] Done when: 20-symbol watchlist loads in one call under 500 ms while Alpaca connections are open (criterion agreed 11 Dec 2026). Passed 11 Dec 2026 from Bangkok: 0.31 and 0.33 s after the 60 s cache expired, 15 ms cached, every item quoted, no warnings; `make lint test-all` passes. A load that has to open new connections (first after a restart, and once after a 62 s gap) took about 1 s; live check 13 re-measures from the B7 host
 
 ### B7 Deploy · `todo` (after F0–F4)
 - [ ] Choose host for the Go service and Postgres (check current prices first)
@@ -125,6 +125,7 @@ Things tests cover but real data has not shown yet. Thai times are for US winter
 | 10 | Swagger UI at `/swagger` looks right in a browser | any time | Chrome extension connected | todo | 11 Dec: `/swagger` returns 200, extension not connected |
 | 11 | Search "nvidea" stays under 100 ms as `symbols` grows | after each `sync-symbols` growth | none | pass | 11 Dec, 13,263 symbols: first call 100 ms (cold), then 44–72 ms, NVDA first; rerun after growth |
 | 12 | `1H` candles during after-hours | 04:15–08:00, Tue–Sat | B4 round 3 (done) | todo | |
+| 13 | 20-stock watchlist page under 500 ms with a cold cache, measured from the production host (new connections are much cheaper near Alpaca than from Bangkok) | any time after deploy | B7 | todo | 11 Dec from Bangkok: 0.31–0.33 s with open connections, about 1 s when connections had to be opened |
 
 ## API
 

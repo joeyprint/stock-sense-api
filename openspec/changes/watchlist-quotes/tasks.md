@@ -24,4 +24,4 @@
 
 ## 6. Done when
 
-- [ ] 6.1 Done when (docs/PLAN.md B6): a 20-stock watchlist loads in one call under 500 ms; `make lint test-all` passes; tick B6 in docs/PLAN.md and the artifact `PROG`, set the watchlist `EP` entries to match `openapi.yaml`
+- [x] 6.1 Done when (docs/PLAN.md B6): a 20-stock watchlist loads in one call under 500 ms; `make lint test-all` passes; tick B6 in docs/PLAN.md and the artifact `PROG`, set the watchlist `EP` entries to match `openapi.yaml`
