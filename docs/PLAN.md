@@ -1,7 +1,7 @@
 # Phase 1 plan: stock data (search, stock details, watchlist)
 
 Goal: get US stock data into our own system first; dashboard, signals and the indicator helper come in Phase 2.
-Order: Backend B0–B6, then Frontend F0–F5 (FE can start once B2 is done).
+Order: Backend B0–B6, then Frontend F0–F4, then B7 (deploy to production), then F5 (PWA on the phone needs the hosted API). Agreed 11 Dec 2026. FE could start once B2 was done.
 Sizes: S = 0.5–1 day, M = 2–3 days, L = 4–5 days.
 
 Market data: Alpaca SIP feed only (all US exchanges, matches Nasdaq), at least 15 minutes old: the free plan's limit. No IEX. While the market is open, prices are 15 minutes late and provider data carries `source.delayed: true`; once it closes the data is complete.
@@ -18,7 +18,8 @@ Data flow: Alpaca + Finnhub → Go service (sync, cache, rate limit) → Postgre
 | B3 | Stock details: Finnhub `/stock/profile2` cached 7 days in `company_profiles`; latest price from the newest SIP 1-minute bar at least 15 minutes old (any session); 2 years of daily bars on first view; % change for 1D/1M/6M/1Y/YTD from `daily_bars`; market status from Alpaca clock | M | `GET /stocks/NVDA` returns everything in one call; serves last stored data with `delayed: true` if a provider is down |
 | B4 | Candles: 1H = 1-minute and 1D = 5-minute SIP bars (04:00–20:00 New York) ending 15 minutes ago, cached 60 s (not stored); 1M–YTD from `daily_bars`; `update-daily-bars` job after US close; `delayed` follows trading in any session; times as UNIX seconds for Lightweight Charts | L | every range works, no duplicate or missing bars, stays within rate limits |
 | B5 | Watchlist list/add/remove/reorder (adding twice is not an error, at most 50, new at the end, reorder sends every symbol); backfill 2 years of daily bars on add (moved from B4) with `update-daily-bars` as safety net; X-API-Key auth for now | S | add, remove, reorder persist across restarts |
-| B6 | `quote` (price, % today, 1-month sparkline) on each `GET /watchlist` item via one multi-symbol SIP bars request (15 min delayed, follow `next_page_token`), no separate `/quotes`; token-bucket limiter per provider with 429 retry; structured logs; OpenAPI spec; deploy | M | 20-symbol watchlist loads in one call under 500 ms; OpenAPI ready for FE |
+| B6 | Watchlist pagination + `quote` (price, % today, 1-month sparkline) on each item, no separate `/quotes`; token-bucket limiter per provider with 429 retry; `worker daily` command; structured logs; OpenAPI spec | M | 20-symbol watchlist loads in one call under 500 ms; OpenAPI ready for FE |
+| B7 | Deploy to production (one hosted environment; local `make dev` is dev); schedule `worker daily` at 05:30 Bangkok; optional alert on the job's Warn log | M | Phone reaches the API over HTTPS and the jobs run every morning without help |
 
 ## Backend progress
 
@@ -45,13 +46,13 @@ Every step that adds a route also ends with: `openapi.yaml` updated, Bruno reque
 - [x] `go run ./cmd/worker sync-symbols`
 - [x] Tests with a fake Alpaca: rerun adds no duplicates, missing symbol becomes inactive
 - [x] Done when: real run gave 13,263 active symbols (1,213 OTC skipped) and a rerun changed nothing (8 Dec 2026)
-- Moved to B6: daily 05:30 Bangkok schedule (needs the host decision)
+- Moved to B7: daily 05:30 Bangkok schedule (needs the host decision)
 
 ### B2 Search API · `done`
 - [x] Request/response confirmed with the user (8 Dec 2026)
 - [x] OpenSpec change `error-format`: UPPER_SNAKE_CASE codes, `details`, `X-Request-Id` on every response
 - [x] `pg_trgm` extension and trigram indexes on symbol and name (in migration 00001)
-- [x] `avg_dollar_volume` column (`go run ./cmd/worker update-dollar-volume`, B6 schedules it after sync-symbols): 20-trading-day average of close × volume from SIP daily bars, refreshed after sync-symbols
+- [x] `avg_dollar_volume` column (`go run ./cmd/worker update-dollar-volume`, B7 schedules it after sync-symbols): 20-trading-day average of close × volume from SIP daily bars, refreshed after sync-symbols
 - [x] Ranking query: exact ticker → ticker prefix → name prefix → similar name, then dollar volume
 - [x] `inWatchlist` flag in each result
 - [x] `GET /api/v1/stocks/search?query=&page=&pageSize=` returning `{ items, page, pageSize, total, totalPages }`; 400 `INVALID_PARAMETER` on bad input
@@ -88,32 +89,42 @@ Plan: OpenSpec change `watchlist` (approved 11 Dec 2026). No `note` in the API; 
 - [x] Tests
 - [x] Done when: add, remove, reorder persist across restarts. Passed 11 Dec 2026: AMZN (never viewed) added 201 with 501 daily bars in 1.2 s; reorder SPY, AMZN, NVDA, AAPL; remove NVDA; after an API restart the list was SPY, AMZN, AAPL in the same order; no warnings; `make lint test-all` passes
 
-### B6 Quotes + ops · `todo`
-- [ ] `quote` on each `GET /api/v1/watchlist` item (`last`, `changePercent`, 1-month sparkline): one multi-symbol SIP bars request, follow `next_page_token`; replaces the planned `/quotes` route
-- [ ] Token-bucket limiter per provider with 429 retry
+### B6 Quotes + ops · `in progress`
+Plan: OpenSpec change `watchlist-quotes` (approved 11 Dec 2026). Pagination like search; `quote` only for the page; one `source` in `data`; POST and PATCH answer with quotes.
+- [x] Agree request/response (pagination, `quote`, `source`)
+- [ ] Token-bucket limiter per provider (`golang.org/x/time/rate`) with 429 retry
+- [ ] `stocks` quotes for many symbols: parallel minute bars through the details cache, one multi-symbol daily top-up a minute
+- [ ] `GET /api/v1/watchlist?page=&pageSize=` with `quote` on each item (default 10, max 50); POST and PATCH answer with quotes; replaces the planned `/quotes` route
+- [ ] `go run ./cmd/worker daily` runs sync-symbols, update-dollar-volume, update-daily-bars in order
 - [x] Structured request logs (slog JSON)
-- [ ] OpenAPI covers every route
-- [ ] Deploy (needs the host decision)
-- [ ] Schedule `sync-symbols`, `update-dollar-volume` and `update-daily-bars` daily at 05:30 Bangkok (moved from B1/B2/B4)
+- [x] OpenAPI covers every route (checked 11 Dec 2026)
 - [ ] Done when: 20-symbol watchlist loads in one call under 500 ms
+
+### B7 Deploy · `todo` (after F0–F4)
+- [ ] Choose host for the Go service and Postgres (check current prices first)
+- [ ] Deploy to production (one environment; local `make dev` stays dev)
+- [ ] Schedule `worker daily` at 05:30 Bangkok (moved from B1/B2/B4/B6)
+- [ ] Optional: alert when the job logs that watchlist stocks still have no daily bars
+- [ ] Done when: the phone reaches the API over HTTPS and the jobs run every morning without help
 
 ## Live checks to run later
 
-Things tests cover but real data has not shown yet. Thai times are for US winter (EST, until 13 Mar 2027); from 14 Mar 2027 (US daylight saving) they are one hour earlier. Ask Claude to run one when its window comes.
+Things tests cover but real data has not shown yet. Thai times are for US winter (EST, until 13 Mar 2027); from 14 Mar 2027 (US daylight saving) they are one hour earlier. Ask Claude to run one when its window comes. Status: **pass**, **fail** or **todo**.
 
-| # | Check | When (Thai time) | Needs |
-|---|---|---|---|
-| 1 | `delayed: true` during after-hours with the market clock closed | 04:15–08:00, Tue–Sat | B4 round 1 (done) |
-| 2 | `delayed: true` during overnight trading | 09:15–15:45, Mon–Fri | B4 round 1 (done) |
-| 3 | `delayed: false` on the weekend (no trading since Friday 20:00 New York) | Sat 08:20 – Mon 08:00 | B4 round 1 (done) |
-| 4 | `1D` candles start a new day at pre-market (first bar 04:00 New York) | 16:15–21:30, Mon–Fri | B4 round 3 (done) |
-| 5 | `1D` candles during overnight show the previous day 04:00–20:00 only | 09:15–15:45, Mon–Fri | B4 round 3 (done) |
-| 6 | `1H` candles during after-hours and overnight | 04:15–08:00 or 09:15–15:45 | B4 round 3 (done) |
-| 7 | Half-day session: `1D` on the 13:00 New York early close | after 25 Dec 2026 01:15 (24 Dec New York, confirmed on the Alpaca calendar); later ones: check `/v2/calendar` | B4 round 3 (done) |
-| 8 | `update-daily-bars` rewrites the previous day's volume on the next run | two mornings in a row after the job is scheduled | B4 round 4, B6 schedule |
-| 9 | Finnhub 429 (more than 60 new symbols a minute): stored profile served, `profile: null` otherwise | any time | best after the B6 rate limiter |
-| 10 | Swagger UI at `/swagger` looks right in a browser | any time | Chrome extension connected |
-| 11 | Search "nvidea" stays under 100 ms as `symbols` grows | after each `sync-symbols` growth | none |
+| # | Check | When (Thai time) | Needs | Status | Result |
+|---|---|---|---|---|---|
+| 1 | `delayed: true` during after-hours with the market clock closed | 04:15–08:00, Tue–Sat | B4 round 1 (done) | todo | |
+| 2 | `delayed: true` during overnight trading | 09:15–15:45, Mon–Fri | B4 round 1 (done) | pass | 11 Dec 14:45: NVDA price bar 02:30 New York, clock closed, `delayed: true` on details and candles |
+| 3 | `delayed: false` on the weekend (no trading since Friday 20:00 New York) | Sat 08:20 – Mon 08:00 | B4 round 1 (done) | todo | |
+| 4 | `1D` candles start a new day at pre-market (first bar 04:00 New York) | 16:15–21:30, Mon–Fri | B4 round 3 (done) | todo | |
+| 5 | `1D` candles during overnight show the previous day 04:00–20:00 only | 09:15–15:45, Mon–Fri | B4 round 3 (done) | pass | 11 Dec 14:45: 192 five-minute bars, 10 Dec 04:00–19:55 New York, no gaps, no overnight bars |
+| 6 | `1H` candles during overnight | 09:15–15:45, Mon–Fri | B4 round 3 (done) | pass | 11 Dec 14:45: 60 one-minute bars 01:31–02:30 New York, `delayed: true` |
+| 7 | Half-day session: `1D` on the 13:00 New York early close | after 25 Dec 2026 01:15 (24 Dec New York, confirmed on the Alpaca calendar); later ones: check `/v2/calendar` | B4 round 3 (done) | todo | |
+| 8 | `update-daily-bars` rewrites the previous day's volume on the next run | two mornings in a row after the job is scheduled | B4 round 4, B7 schedule | todo | |
+| 9 | Finnhub 429 (more than 60 new symbols a minute): stored profile served, `profile: null` otherwise | any time | best after the B6 rate limiter | todo | not run: 60+ first views each backfill 2 years into the dev DB; wait for B6 |
+| 10 | Swagger UI at `/swagger` looks right in a browser | any time | Chrome extension connected | todo | 11 Dec: `/swagger` returns 200, extension not connected |
+| 11 | Search "nvidea" stays under 100 ms as `symbols` grows | after each `sync-symbols` growth | none | pass | 11 Dec, 13,263 symbols: first call 100 ms (cold), then 44–72 ms, NVDA first; rerun after growth |
+| 12 | `1H` candles during after-hours | 04:15–08:00, Tue–Sat | B4 round 3 (done) | todo | |
 
 ## API
 
@@ -122,7 +133,7 @@ Things tests cover but real data has not shown yet. Thai times are for US winter
 | GET | /api/v1/stocks/search?query=nv&page=1&pageSize=10 | `{ items, page, pageSize, total, totalPages }`, items carry `inWatchlist` | none (DB) |
 | GET | /api/v1/stocks/{symbol} | profile + latest price + % per range + market status | price 60 s, profile 7 d |
 | GET | /api/v1/stocks/{symbol}/candles?range=1M | OHLCV bars | daily from DB, intraday 60 s |
-| GET | /api/v1/watchlist | `{ items }` in order; B6 adds `quote` (price + % today + sparkline) to each | list none, quote 60 s |
+| GET | /api/v1/watchlist?page=1&pageSize=10 | `{ items, page, pageSize, total, totalPages }` in order; B6 adds `quote` (price + % today + sparkline) to each and `source` | list none, quote 60 s |
 | POST | /api/v1/watchlist | add `{symbol}`: 201 new, 200 already there | – |
 | DELETE | /api/v1/watchlist/{symbol} | remove, 204 | – |
 | PATCH | /api/v1/watchlist/order | reorder `{symbols:[...]}` | – |
@@ -137,11 +148,11 @@ Envelope: `{ data }`; errors `{ error: { code, message, details?, requestId, tim
 | F1 | Base components: Button, Chip, Card, Input, Segmented, Bottom sheet, TopBar, TabBar, Navbar; loading/empty/error states | M |
 | F2 | Search: mobile sheet, desktop navbar field, 250 ms debounce, recent searches, optimistic star | M |
 | F3 | Stock details: price header, Lightweight Charts candles + volume, ranges 1H–YTD, company info, star; Indicator button UI only; shade pre-market and after-hours on the 1D chart (explained later in the Indicator Helper) | L |
-| F4 | Watchlist on Overview: sparkline, price, ▲▼ change, refresh every 60 s while market is open; inactive row grey with "หยุดซื้อขาย", opens a remove sheet instead of details; "—" while a sparkline has no data | M |
+| F4 | Watchlist on Overview: sparkline, price, ▲▼ change, refresh every 60 s while market is open; inactive row grey with "หยุดซื้อขาย", opens a remove sheet instead of details; "—" while `quote` is null. Infinite scroll by `page` (10 a page); after a delete reload loaded pages (later items move up one); new stocks go to the end; refresh only visible pages; reorder mode loads `pageSize=50` first | M |
 | F5 | PWA manifest, Bangkok time, "SIP, 15 min delayed" label while the market is open, contrast and 48 px targets | S |
 
 ## Open decisions
-- Host for the Go service (Fly.io or Render suggested; check prices).
+- Host for the Go service (Fly.io or Render suggested; check prices). Needed for B7.
 - Neon vs Supabase.
 - 1H chart range in Phase 1 (suggested yes, not stored).
 - Backfill only viewed + watchlist symbols (suggested) vs all of S&P 500.

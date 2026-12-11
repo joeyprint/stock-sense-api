@@ -7,7 +7,7 @@ context: |
   Rate limits: Alpaca Basic 200 requests/min, Finnhub free about 60/min.
   Database: goose migrations; queries written as SQL in internal/store/queries and generated with sqlc (pgx/v5). No ORM for now.
   Specs are organized by feature (system, symbols, search, stocks, candles, quotes, watchlist), one capability per feature.
-  docs/PLAN.md holds the step order (B0-B6, F0-F5) and each step's "done when" check.
+  docs/PLAN.md holds the step order (B0-B7, F0-F5) and each step's "done when" check.
 
 rules:
   tasks:
