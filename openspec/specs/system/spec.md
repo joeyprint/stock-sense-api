@@ -57,7 +57,7 @@ The API SHALL serve its OpenAPI 3 spec at `GET /openapi.yaml` and Swagger UI at 
 - **THEN** the API responds 200
 
 ### Requirement: Invalid parameters
-A request with a missing or malformed parameter SHALL get 400 with code `INVALID_PARAMETER` and a `details` array listing every bad field as `{ field, reason }`. `field` uses the parameter name as the client sent it; `reason` is one of `REQUIRED`, `TOO_LONG`, `NOT_A_NUMBER`, `OUT_OF_RANGE`, `INVALID_FORMAT`.
+A request with a missing or malformed parameter SHALL get 400 with code `INVALID_PARAMETER` and a `details` array listing every bad field as `{ field, reason }`. `field` uses the parameter name as the client sent it; `reason` is one of `REQUIRED`, `TOO_LONG`, `NOT_A_NUMBER`, `OUT_OF_RANGE`, `INVALID_FORMAT`, `MISMATCH`.
 
 #### Scenario: Two bad fields
 - **WHEN** a client sends a request where `query` is missing and `pageSize` is `abc`
@@ -70,6 +70,10 @@ A request with a missing or malformed parameter SHALL get 400 with code `INVALID
 #### Scenario: Wrong format
 - **WHEN** a path parameter has characters it may not contain
 - **THEN** its detail has reason `INVALID_FORMAT`
+
+#### Scenario: List does not match
+- **WHEN** a list in the body must match stored data and does not
+- **THEN** its detail has reason `MISMATCH`
 
 ### Requirement: Request ID
 Every response SHALL carry an `X-Request-Id` header. When the request sends an `X-Request-Id` of 1 to 64 characters from `A-Z a-z 0-9 - _ .`, the API SHALL reuse it; otherwise it SHALL generate a new UUID. The same id SHALL appear as `requestId` in any error body and in the request's log line.
