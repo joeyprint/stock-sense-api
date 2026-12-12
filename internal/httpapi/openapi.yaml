@@ -4,6 +4,8 @@ info:
   version: 0.1.0
   description: |
     StockSense backend: US stock search, details and watchlist. Success is `{ data }`, errors are `{ error }` (see the **Error** schema). Every response carries `X-Request-Id`.
+
+    CORS: browsers may call from the origins in `CORS_ALLOWED_ORIGINS`; those get `Access-Control-Allow-Origin` and `Access-Control-Expose-Headers: X-Request-Id`. Preflight `OPTIONS` answers 204 without checking `X-API-Key` (methods GET, POST, PATCH, DELETE, OPTIONS; headers Content-Type, X-API-Key). Other origins get no CORS headers.
 security:
   - ApiKey: []
 tags:

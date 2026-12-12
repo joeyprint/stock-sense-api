@@ -20,7 +20,7 @@ type fakeDB struct{ err error }
 func (fake fakeDB) Ping(context.Context) error { return fake.err }
 
 func newTestServer(db Pinger, key string) http.Handler {
-	return New(db, nil, nil, nil, key, slog.New(slog.NewTextHandler(io.Discard, nil))).Handler()
+	return New(db, nil, nil, nil, key, nil, slog.New(slog.NewTextHandler(io.Discard, nil))).Handler()
 }
 
 func get(handler http.Handler, path string, headers map[string]string) *httptest.ResponseRecorder {
@@ -84,7 +84,7 @@ func TestAPIKey(t *testing.T) {
 
 func TestRequestID(t *testing.T) {
 	var logs bytes.Buffer
-	handler := New(fakeDB{}, nil, nil, nil, "", slog.New(slog.NewJSONHandler(&logs, nil))).Handler()
+	handler := New(fakeDB{}, nil, nil, nil, "", nil, slog.New(slog.NewJSONHandler(&logs, nil))).Handler()
 
 	testCases := []struct {
 		name     string
@@ -150,4 +150,70 @@ func TestInvalidParams(t *testing.T) {
 	if recorder.Code != http.StatusBadRequest || !strings.Contains(recorder.Body.String(), `"code":"INVALID_PARAMETER"`) || !strings.Contains(recorder.Body.String(), want) {
 		t.Fatalf("%d %s", recorder.Code, recorder.Body)
 	}
+}
+
+func TestCORS(t *testing.T) {
+	handler := New(fakeDB{}, nil, nil, nil, "secret", []string{"http://localhost:3000"}, slog.New(slog.NewTextHandler(io.Discard, nil))).Handler()
+	preflight := func(origin string) *httptest.ResponseRecorder {
+		request := httptest.NewRequest(http.MethodOptions, "/api/v1/watchlist", nil)
+		request.Header.Set("Origin", origin)
+		request.Header.Set("Access-Control-Request-Method", http.MethodPost)
+		request.Header.Set("Access-Control-Request-Headers", "content-type, x-api-key")
+		recorder := httptest.NewRecorder()
+		handler.ServeHTTP(recorder, request)
+		return recorder
+	}
+	assertNoCORS := func(t *testing.T, recorder *httptest.ResponseRecorder) {
+		t.Helper()
+		for name := range recorder.Header() {
+			if strings.HasPrefix(name, "Access-Control-") {
+				t.Fatalf("unexpected %s header for a disallowed origin", name)
+			}
+		}
+	}
+
+	t.Run("preflight from allowed origin skips the key check", func(t *testing.T) {
+		recorder := preflight("http://localhost:3000")
+		if recorder.Code != http.StatusNoContent {
+			t.Fatalf("status = %d, want 204", recorder.Code)
+		}
+		want := map[string]string{
+			"Access-Control-Allow-Origin":  "http://localhost:3000",
+			"Access-Control-Allow-Methods": "GET, POST, PATCH, DELETE, OPTIONS",
+			"Access-Control-Allow-Headers": "Content-Type, X-API-Key",
+		}
+		for name, value := range want {
+			if got := recorder.Header().Get(name); got != value {
+				t.Fatalf("%s = %q, want %q", name, got, value)
+			}
+		}
+	})
+
+	t.Run("preflight from other origin gets no CORS headers", func(t *testing.T) {
+		recorder := preflight("http://evil.example")
+		if recorder.Code != http.StatusNoContent {
+			t.Fatalf("status = %d, want 204", recorder.Code)
+		}
+		assertNoCORS(t, recorder)
+	})
+
+	t.Run("request from allowed origin exposes X-Request-Id, also on 401", func(t *testing.T) {
+		for key, wantStatus := range map[string]int{"secret": http.StatusOK, "wrong": http.StatusUnauthorized} {
+			recorder := get(handler, "/api/v1/ping", map[string]string{"Origin": "http://localhost:3000", "X-API-Key": key})
+			if recorder.Code != wantStatus {
+				t.Fatalf("key %q: status = %d, want %d", key, recorder.Code, wantStatus)
+			}
+			if recorder.Header().Get("Access-Control-Allow-Origin") != "http://localhost:3000" || recorder.Header().Get("Access-Control-Expose-Headers") != "X-Request-Id" {
+				t.Fatalf("key %q: CORS headers = %v", key, recorder.Header())
+			}
+		}
+	})
+
+	t.Run("request from other origin gets no CORS headers", func(t *testing.T) {
+		recorder := get(handler, "/api/v1/ping", map[string]string{"Origin": "http://evil.example", "X-API-Key": "secret"})
+		if recorder.Code != http.StatusOK {
+			t.Fatalf("status = %d, want 200", recorder.Code)
+		}
+		assertNoCORS(t, recorder)
+	})
 }

@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"regexp"
+	"slices"
 	"time"
 	"uuid"
 )
@@ -22,11 +23,12 @@ type Server struct {
 	stocks    StockDetailer
 	watchlist Watchlister
 	apiKey    string
+	origins   []string // browser origins allowed by CORS
 	log       *slog.Logger
 }
 
-func New(db Pinger, symbols SymbolSearcher, stocks StockDetailer, watchlist Watchlister, apiKey string, log *slog.Logger) *Server {
-	return &Server{db: db, symbols: symbols, stocks: stocks, watchlist: watchlist, apiKey: apiKey, log: log}
+func New(db Pinger, symbols SymbolSearcher, stocks StockDetailer, watchlist Watchlister, apiKey string, allowedOrigins []string, log *slog.Logger) *Server {
+	return &Server{db: db, symbols: symbols, stocks: stocks, watchlist: watchlist, apiKey: apiKey, origins: allowedOrigins, log: log}
 }
 
 func (server *Server) Handler() http.Handler {
@@ -50,7 +52,7 @@ func (server *Server) Handler() http.Handler {
 	api.HandleFunc("/api/", notFound)
 	mux.Handle("/api/", server.requireKey(api))
 
-	return withRequestID(server.logRequests(mux))
+	return withRequestID(server.logRequests(server.cors(mux)))
 }
 
 func notFound(w http.ResponseWriter, r *http.Request) {
@@ -73,6 +75,29 @@ func (server *Server) requireKey(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if server.apiKey != "" && subtle.ConstantTimeCompare([]byte(r.Header.Get("X-API-Key")), []byte(server.apiKey)) != 1 {
 			Error(w, http.StatusUnauthorized, CodeInvalidAPIKey, "missing or wrong X-API-Key")
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// cors adds CORS headers for allowed origins and answers preflight requests with 204
+// before requireKey runs, since browsers never send X-API-Key on a preflight.
+func (server *Server) cors(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		header := w.Header()
+		header.Add("Vary", "Origin")
+		allowed := slices.Contains(server.origins, r.Header.Get("Origin"))
+		if allowed {
+			header.Set("Access-Control-Allow-Origin", r.Header.Get("Origin"))
+			header.Set("Access-Control-Expose-Headers", requestIDHeader)
+		}
+		if r.Method == http.MethodOptions && r.Header.Get("Access-Control-Request-Method") != "" {
+			if allowed {
+				header.Set("Access-Control-Allow-Methods", "GET, POST, PATCH, DELETE, OPTIONS")
+				header.Set("Access-Control-Allow-Headers", "Content-Type, X-API-Key")
+			}
+			w.WriteHeader(http.StatusNoContent)
 			return
 		}
 		next.ServeHTTP(w, r)

@@ -94,12 +94,14 @@ To reset your local database: `docker compose down -v && make dev` (`-v` deletes
 ### With the frontend
 
 - Run the API with `make dev` and point the frontend at `http://localhost:8080`.
+- The browser may call the API only from origins in `CORS_ALLOWED_ORIGINS` (comma-separated, e.g. `http://localhost:3000`, exact scheme, host and port). Other origins get no CORS headers, so the browser blocks them. The frontend can read `X-Request-Id`.
 - With `API_KEY` empty (local dev) the API skips the key check.
 - With `API_KEY` set (required when `APP_ENV=prod`), the frontend sends `X-API-Key: <API_KEY>` on every `/api/...` request.
 
 ### Shared environments (staging / prod)
 
 - Set `APP_ENV=prod` and a long random `API_KEY`; the API refuses to start without it.
+- Set `CORS_ALLOWED_ORIGINS` to the frontend's real origin(s).
 - Use separate Alpaca / Finnhub keys for each environment, not personal ones.
 - Run `bin/migrate up` before starting `bin/api` on every deploy.
 

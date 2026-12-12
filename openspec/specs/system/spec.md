@@ -1,7 +1,7 @@
 # system Specification
 
 ## Purpose
-Cross-cutting API behavior every feature relies on: health check, API key auth, the response envelope and machine-readable API docs.
+Cross-cutting API behavior every feature relies on: health check, API key auth, CORS, the response envelope and machine-readable API docs.
 
 ## Requirements
 
@@ -26,6 +26,21 @@ Every route under `/api/` SHALL require the `X-API-Key` header to match the conf
 #### Scenario: Correct key
 - **WHEN** a key is configured and a request to `/api/...` sends the matching `X-API-Key`
 - **THEN** the request reaches the route
+
+### Requirement: CORS
+The API SHALL let browsers call it from the origins listed in `CORS_ALLOWED_ORIGINS` (comma-separated). A response to an allowed origin SHALL carry `Access-Control-Allow-Origin: <that origin>` and `Access-Control-Expose-Headers: X-Request-Id`. A preflight (`OPTIONS` with `Access-Control-Request-Method`) SHALL get 204 without the API key check, since browsers do not send `X-API-Key` on a preflight. Any other origin SHALL get no CORS headers.
+
+#### Scenario: Preflight from an allowed origin
+- **WHEN** a key is configured and the browser sends a preflight from an allowed origin without `X-API-Key`
+- **THEN** the API responds 204 with `Access-Control-Allow-Origin`, `Access-Control-Allow-Methods: GET, POST, PATCH, DELETE, OPTIONS` and `Access-Control-Allow-Headers: Content-Type, X-API-Key`
+
+#### Scenario: Request from an allowed origin
+- **WHEN** a request comes from an allowed origin, whatever its status
+- **THEN** the response carries `Access-Control-Allow-Origin` and exposes `X-Request-Id`
+
+#### Scenario: Origin not allowed
+- **WHEN** a request or preflight comes from an origin not in the list
+- **THEN** the response has no `Access-Control-*` headers
 
 ### Requirement: Response envelope
 Every success response SHALL be `{ data }` and every error SHALL be `{ error: { code, message, details?, requestId, timestamp } }`, with camelCase JSON keys. `code` SHALL be UPPER_SNAKE_CASE and stable for clients to branch on; `message` is human text; `timestamp` is UTC RFC 3339. Messages SHALL NOT expose internals such as SQL, stack traces or provider response bodies.

@@ -52,7 +52,7 @@ func (fake *fakeWatchlist) Remove(_ context.Context, symbol string) error {
 }
 
 func watchlistServer(fake *fakeWatchlist, logs io.Writer) http.Handler {
-	return New(fakeDB{}, nil, nil, fake, "", slog.New(slog.NewJSONHandler(logs, nil))).Handler()
+	return New(fakeDB{}, nil, nil, fake, "", nil, slog.New(slog.NewJSONHandler(logs, nil))).Handler()
 }
 
 func send(handler http.Handler, method, path, body string) *httptest.ResponseRecorder {
