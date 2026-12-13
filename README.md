@@ -98,12 +98,61 @@ To reset your local database: `docker compose down -v && make dev` (`-v` deletes
 - With `API_KEY` empty (local dev) the API skips the key check.
 - With `API_KEY` set (required when `APP_ENV=prod`), the frontend sends `X-API-Key: <API_KEY>` on every `/api/...` request.
 
-### Shared environments (staging / prod)
+## Deploy
 
-- Set `APP_ENV=prod` and a long random `API_KEY`; the API refuses to start without it.
-- Set `CORS_ALLOWED_ORIGINS` to the frontend's real origin(s).
-- Use separate Alpaca / Finnhub keys for each environment, not personal ones.
-- Run `bin/migrate up` before starting `bin/api` on every deploy.
+Production runs on Google Cloud Run in Singapore (`asia-southeast1`) with Neon Postgres 18. Reasons: `openspec/changes/b7-deploy-cloud-run/design.md`.
+
+```sh
+make deploy   # release the current commit: build, migrate, update the daily job, then the API
+```
+
+It needs a clean git tree and `GCP_PROJECT` in `.env`. It stops at the first failure, and the previous version keeps serving. Run `gcloud` by hand after `set -a; source .env; set +a`, so it uses the same account.
+
+| Task | Command (add `--project=$GCP_PROJECT --region=asia-southeast1`) |
+|---|---|
+| API URL | `gcloud run services describe stocksense-api --format='value(status.url)'` |
+| Results of the 05:30 job | `gcloud run jobs executions list --job=stocksense-daily` |
+| Run the daily job now | `gcloud run jobs execute stocksense-daily --wait` |
+| List versions | `gcloud run revisions list --service=stocksense-api` |
+| Roll back the API | `gcloud run services update-traffic stocksense-api --to-revisions=<revision>=100` |
+
+- A rollback does not undo migrations, so each migration must also work with the previous version. After a rollback, traffic stays on that revision until `gcloud run services update-traffic stocksense-api --to-latest`.
+- Change a secret: `printf %s "$value" | gcloud secrets versions add <NAME> --data-file=-`, then `make deploy`. Destroy the old version (`gcloud secrets versions destroy`); six active versions are free.
+- Check from outside with `GET /api/v1/ping` and the key. `/healthz` may be blocked by Cloud Run, and polling it keeps the database awake.
+- Production and local development use the same Alpaca and Finnhub keys, so they share the rate limits.
+
+<details>
+<summary>One-time setup of a new project</summary>
+
+Create the five secrets named in the `Makefile` first, then:
+
+```sh
+P=$GCP_PROJECT; R=asia-southeast1; SA=stocksense-run@$P.iam.gserviceaccount.com
+gcloud services enable run.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com \
+  secretmanager.googleapis.com cloudscheduler.googleapis.com --project=$P
+
+# images, keeping the newest 5 (0.5 GB is free)
+gcloud artifacts repositories create stocksense --repository-format=docker --location=$R --project=$P
+echo '[{"name":"keep-5","action":{"type":"Keep"},"mostRecentVersions":{"keepCount":5}},
+ {"name":"delete-rest","action":{"type":"Delete"},"condition":{"tagState":"any"}}]' > /tmp/cleanup.json
+gcloud artifacts repositories set-cleanup-policies stocksense --policy=/tmp/cleanup.json --location=$R --project=$P
+
+# an account that can read the five secrets and nothing else
+gcloud iam service-accounts create stocksense-run --project=$P
+for name in API_KEY DATABASE_URL ALPACA_KEY_ID ALPACA_SECRET_KEY FINNHUB_API_KEY; do
+  gcloud secrets add-iam-policy-binding $name --member=serviceAccount:$SA --role=roles/secretmanager.secretAccessor --project=$P
+done
+
+make deploy
+
+# fill the empty database, then run every morning at 05:30 Bangkok
+gcloud run jobs execute stocksense-daily --wait --project=$P --region=$R
+gcloud run jobs add-iam-policy-binding stocksense-daily --member=serviceAccount:$SA --role=roles/run.invoker --project=$P --region=$R
+gcloud scheduler jobs create http stocksense-daily --schedule='30 5 * * *' --time-zone=Asia/Bangkok --location=$R --project=$P \
+  --http-method=POST --uri=https://run.googleapis.com/v2/projects/$P/locations/$R/jobs/stocksense-daily:run --oauth-service-account-email=$SA
+```
+
+</details>
 
 ## Run tests
 

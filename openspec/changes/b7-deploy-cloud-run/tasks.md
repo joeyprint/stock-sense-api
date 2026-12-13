@@ -13,7 +13,7 @@ No route changes, so there is no request/response to confirm and no `openapi.yam
 
 ## 3. Deploy command (commit 3)
 
-- [ ] 3.1 Add `make deploy`: refuse a dirty tree or a missing `GCP_PROJECT`, build and push, run the migrate job and wait, update the daily job, release the service. Add `GCP_PROJECT` and `CLOUDSDK_ACTIVE_CONFIG_NAME` to `.env.example` (empty) and to the local `.env`. Verify: `make -n deploy` prints the steps in order with no secret values, and a dirty tree is refused
+- [x] 3.1 Add `make deploy`: refuse a dirty tree or a missing `GCP_PROJECT`, build and push, run the migrate job and wait, update the daily job, release the service. Add `GCP_PROJECT` and `CLOUDSDK_ACTIVE_CONFIG_NAME` to `.env.example` (empty) and to the local `.env`. Verify: `make -n deploy` prints the steps in order with no secret values, and a dirty tree is refused
 - [ ] 3.2 README: one-time setup commands, deploy, rollback, changing a secret, reading job results. Verify: the setup commands are the ones run in 4.1
 
 ## 4. First deploy (ask the user before starting)
