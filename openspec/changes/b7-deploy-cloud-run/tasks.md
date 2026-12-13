@@ -4,7 +4,7 @@ No route changes, so there is no request/response to confirm and no `openapi.yam
 
 ## 1. Graceful shutdown (commit 1)
 
-- [ ] 1.1 In `cmd/api/main.go`, wait for `Shutdown` to finish before closing the database and returning; set `ShutdownTimeout` to 8 s. Verify with a test in `cmd/api`: a request running when the context is cancelled gets its full response, and a request slower than the timeout returns an error
+- [x] 1.1 In `cmd/api/main.go`, wait for `Shutdown` to finish before closing the database and returning; set `ShutdownTimeout` to 8 s. Verify with a test in `cmd/api`: a request running when the context is cancelled gets its full response, and a request slower than the timeout returns an error
 
 ## 2. Image and CI (commit 2)
 

@@ -3,8 +3,9 @@ package main
 
 import (
 	"context"
-	"errors"
+	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -47,20 +48,32 @@ func run(log *slog.Logger) error {
 	finnhub := provider.NewFinnhub(cfg.FinnhubBaseURL, cfg.FinnhubAPIKey)
 	stockDetails := stocks.NewService(db.Pool, finnhub, alpacaData, alpacaData, alpacaTrading)
 
+	listener, err := net.Listen("tcp", ":"+cfg.Port)
+	if err != nil {
+		return err
+	}
 	httpServer := &http.Server{
-		Addr:              ":" + cfg.Port,
 		Handler:           httpapi.New(db, queries.New(db.Pool), stockDetails, watchlist.NewService(db.Pool, alpacaData, stockDetails), cfg.APIKey, cfg.CORSAllowedOrigins, log).Handler(),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
-	go func() {
-		<-ctx.Done()
-		shutdownCtx, cancel := context.WithTimeout(context.Background(), cfg.ShutdownTimeout)
-		defer cancel()
-		_ = httpServer.Shutdown(shutdownCtx)
-	}()
 	log.Info("api listening", "port", cfg.Port, "env", cfg.Env)
-	if err := httpServer.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+	return serve(ctx, httpServer, listener, cfg.ShutdownTimeout)
+}
+
+// serve runs until ctx is done, then gives running requests up to shutdownTimeout to finish.
+func serve(ctx context.Context, httpServer *http.Server, listener net.Listener, shutdownTimeout time.Duration) error {
+	stopped := make(chan error, 1)
+	go func() { stopped <- httpServer.Serve(listener) }()
+	select {
+	case err := <-stopped:
 		return err
+	case <-ctx.Done():
+	}
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
+	defer cancel()
+	if err := httpServer.Shutdown(shutdownCtx); err != nil {
+		_ = httpServer.Close() // cancels the slow requests, so closing the database does not wait for them
+		return fmt.Errorf("requests still running at shutdown: %w", err)
 	}
 	return nil
 }
