@@ -5,7 +5,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:17
+        image: postgres:18  # same major version as production (Neon)
         env:
           POSTGRES_USER: admin
           POSTGRES_PASSWORD: St0ckS3nsE

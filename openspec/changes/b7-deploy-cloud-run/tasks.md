@@ -8,7 +8,7 @@ No route changes, so there is no request/response to confirm and no `openapi.yam
 
 ## 2. Image and CI (commit 2)
 
-- [ ] 2.1 Add `Dockerfile` (golang:1.27 build, distroless static runtime, non-root, `/api` `/worker` `/migrate`) and `.dockerignore` that lets in only Go sources and module files. Verify: `docker build` passes, the image has no `.env`, and `/migrate up`, `/worker` (usage text) and `/api` run from it against the local database
+- [x] 2.1 Add `Dockerfile` (golang:1.27 build, distroless static runtime, non-root, `/api` `/worker` `/migrate`) and `.dockerignore` that lets in only Go sources and module files. Verify: `docker build` passes, the image has no `.env`, and `/migrate up`, `/worker` (usage text) and `/api` run from it against the local database
 - [ ] 2.2 Change the CI Postgres image to 18. Verify: the CI run on GitHub passes
 
 ## 3. Deploy command (commit 3)
