@@ -123,8 +123,8 @@ Things tests cover but real data has not shown yet. Thai times are for US winter
 |---|---|---|---|---|---|
 | 1 | `delayed: true` during after-hours with the market clock closed | 04:15–08:00, Tue–Sat | B4 round 1 (done) | todo | |
 | 2 | `delayed: true` during overnight trading | 09:15–15:45, Mon–Fri | B4 round 1 (done) | pass | 11 Dec 14:45: NVDA price bar 02:30 New York, clock closed, `delayed: true` on details and candles |
-| 3 | `delayed: false` on the weekend (no trading since Friday 20:00 New York) | Sat 08:20 – Mon 08:00 | B4 round 1 (done) | todo | |
-| 4 | `1D` candles start a new day at pre-market (first bar 04:00 New York) | 16:15–21:30, Mon–Fri | B4 round 3 (done) | todo | |
+| 3 | `delayed: false` on the weekend (no trading since Friday 20:00 New York) | Sat 08:20 – Mon 08:00 | B4 round 1 (done) | pass | 12 Dec 10:09 (Fri 22:09 New York): NVDA and SPY last bar 19:59 Friday, `delayed: false` on details, 1H, 1D, 1M and watchlist; clock `nextOpen` Monday |
+| 4 | `1D` candles start a new day at pre-market (first bar 04:00 New York) | 16:15–21:30, Mon–Fri | B4 round 3 (done) | pass | 11 Dec 16:42 (04:42 New York): NVDA and SPY show only 11 Dec, 6 five-minute bars 04:00–04:25, no gaps, `delayed: true`; details 1D compares with the 10 Dec close |
 | 5 | `1D` candles during overnight show the previous day 04:00–20:00 only | 09:15–15:45, Mon–Fri | B4 round 3 (done) | pass | 11 Dec 14:45: 192 five-minute bars, 10 Dec 04:00–19:55 New York, no gaps, no overnight bars |
 | 6 | `1H` candles during overnight | 09:15–15:45, Mon–Fri | B4 round 3 (done) | pass | 11 Dec 14:45: 60 one-minute bars 01:31–02:30 New York, `delayed: true` |
 | 7 | Half-day session: `1D` on the 13:00 New York early close | after 25 Dec 2026 01:15 (24 Dec New York, confirmed on the Alpaca calendar); later ones: check `/v2/calendar` | B4 round 3 (done) | todo | |
