@@ -8,16 +8,16 @@ jobs:
         image: postgres:17
         env:
           POSTGRES_USER: admin
-          POSTGRES_PASSWORD: St0ckVi3w
-          POSTGRES_DB: stockview
+          POSTGRES_PASSWORD: St0ckS3nsE
+          POSTGRES_DB: stocksense
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U admin -d stockview"
+          --health-cmd "pg_isready -U admin -d stocksense"
           --health-interval 5s
           --health-retries 10
     env:
-      DATABASE_URL: postgres://admin:St0ckVi3w@localhost:5432/stockview?sslmode=disable
+      DATABASE_URL: postgres://admin:St0ckS3nsE@localhost:5432/stocksense?sslmode=disable
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7

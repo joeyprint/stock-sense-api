@@ -68,12 +68,12 @@ Postgres runs in Docker (`make db-up`) and only listens on your own machine. Eve
 
 | | |
 |---|---|
-| Connection URL | `postgres://admin:St0ckVi3w@localhost:5432/stockview` |
+| Connection URL | `postgres://admin:St0ckS3nsE@localhost:5432/stocksense` |
 | Host / Port | `localhost` / `5432` (or your `DB_PORT`) |
-| Database | `stockview` |
-| User / Password | `admin` / `St0ckVi3w` |
+| Database | `stocksense` |
+| User / Password | `admin` / `St0ckS3nsE` |
 
-- Terminal: `docker compose exec db psql -U admin -d stockview`
+- Terminal: `docker compose exec db psql -U admin -d stocksense`
 - GUI (TablePlus, DBeaver, pgAdmin, DataGrip): paste the connection URL, or fill in the fields above.
 - Fill it with data: `go run ./cmd/worker sync-symbols` (about 13k symbols, a few seconds).
 

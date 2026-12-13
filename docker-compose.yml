@@ -1,16 +1,17 @@
+name: stock-sense-api  # fixed, so renaming the folder keeps the same data volume
 services:
   db:
     image: postgres:17
     environment:
       POSTGRES_USER: admin
-      POSTGRES_PASSWORD: St0ckVi3w
-      POSTGRES_DB: stockview
+      POSTGRES_PASSWORD: St0ckS3nsE
+      POSTGRES_DB: stocksense
     ports:
       - "127.0.0.1:${DB_PORT:-5432}:5432"  # local machine only
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U admin -d stockview"]
+      test: ["CMD-SHELL", "pg_isready -U admin -d stocksense"]
       interval: 5s
       retries: 10
 volumes:
