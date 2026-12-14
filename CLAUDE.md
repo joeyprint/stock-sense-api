@@ -3,7 +3,7 @@
 Go backend for StockSense, a single-user app for US stocks: search, stock details with charts, watchlist.
 Later phases add portfolio/DCA, signals, AI chat and an indicator helper on top of this data.
 
-Full plan: docs/PLAN.md (source: the "แผน Phase 1 ข้อมูลหุ้น" artifact). Backend first, then the Next.js frontend in a separate repo.
+Phase 2 plan: docs/PLAN-PHASE2.md. Phase 1 plan: docs/PLAN.md (source: the "แผน Phase 1 ข้อมูลหุ้น" artifact). Backend first, then the Next.js frontend in a separate repo.
 
 ## Commands
 - `cp .env.example .env` then fill keys
@@ -34,8 +34,8 @@ Full plan: docs/PLAN.md (source: the "แผน Phase 1 ข้อมูลหุ
 - B0 done: skeleton, config, Postgres + migration for symbols, company_profiles, daily_bars, watchlist_items, /healthz, X-API-Key middleware, CI.
 - B1 done: `go run ./cmd/worker sync-symbols` (Alpaca `/v2/assets`, OTC excluded).
 - B2 done: error format + `X-Request-Id`; `GET /api/v1/stocks/search`; `go run ./cmd/worker update-dollar-volume` ranks results.
-- B3 done: `GET /api/v1/stocks/{symbol}` (Finnhub profile cached 7 days in `company_profiles`, latest SIP minute bar, Alpaca clock, 1D/1M/6M/1Y/YTD from `daily_bars`, 2-year backfill on first view); logic in `internal/stocks`.
+- B3 done: `GET /api/v1/stocks/{symbol}` (Finnhub profile cached 7 days in `company_profiles`, latest SIP minute bar, Alpaca clock, 1D/1M/6M/1Y/YTD from `daily_bars`, 5-year backfill on first view); logic in `internal/stocks`.
 - B4 done: `GET /api/v1/stocks/{symbol}/candles?range=` (1H 1-minute, 1D 5-minute 04:00–20:00 New York, 1M–YTD daily from the `changes` reference); `delayed` follows trading in any session; `go run ./cmd/worker update-daily-bars`.
-- B5 done: `GET/POST /api/v1/watchlist`, `DELETE /api/v1/watchlist/{symbol}`, `PATCH /api/v1/watchlist/order` (at most 50, new stocks at the end, inactive stocks stay with `active: false`, 2-year backfill on add); logic in `internal/watchlist`; `update-daily-bars` also backfills watchlist stocks with no bars.
+- B5 done: `GET/POST /api/v1/watchlist`, `DELETE /api/v1/watchlist/{symbol}`, `PATCH /api/v1/watchlist/order` (at most 50, new stocks at the end, inactive stocks stay with `active: false`, 5-year backfill on add); logic in `internal/watchlist`; `update-daily-bars` also backfills watchlist stocks with no bars.
 - B6 done: `GET /api/v1/watchlist?page=&pageSize=` with `quote` per item and one `source` (quotes in `internal/stocks/quotes.go`, sharing the details cache); POST/PATCH answer with quotes; token-bucket limiter per provider with 429 retry (`internal/provider/limit.go`); `go run ./cmd/worker daily`.
 - Next: F0–F4 (frontend repo), then B7 deploy + scheduling `worker daily`, then F5. DB tests use `storetest.Pool(t)`. Untested live behaviour is listed in docs/PLAN.md "Live checks to run later".

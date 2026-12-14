@@ -9,7 +9,7 @@ Stored daily bars are not adjusted for stock splits, so charts and % changes are
 - Prices and volumes from Alpaca are adjusted for splits.
 - Daily history grows from 2 to 5 years.
 - The morning `update-daily-bars` job fetches the whole 5 years again for every stored stock, so a new split corrects itself and existing 2-year histories are filled. It rewrites only rows whose values changed.
-- The price columns of `daily_bars` become wide enough for stocks with many reverse splits (BINI's adjusted price reaches 5 × 10¹⁷, the column holds less than 10¹⁰).
+- The price columns of `daily_bars` become wide enough for stocks with many reverse splits (VCIG's adjusted price reaches 1.15 × 10¹⁰ and BINI's 5 × 10¹⁷, the column holds less than 10¹⁰).
 - No route, parameter or response field changes. Values change only for stocks that split.
 
 ## Capabilities

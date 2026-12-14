@@ -27,7 +27,7 @@ Alpaca applies a split to all earlier bars at once, so history stored before the
 4. **The job asks for stored symbols and unfilled watchlist symbols in one list.** Both now start at the same date, so the two batch loops and the newest-date query are no longer needed. Watchlist stocks that still get nothing are named in the log as before.
 5. **The upsert skips rows that did not change** (`IS DISTINCT FROM`) and returns the changed count, which the job logs. Without it, every run would rewrite all rows on Neon.
 6. **The latest minute bar is requested split-adjusted too**, so the shown price and the closes it is compared with use the same scale before the first trade after a split.
-7. **Price columns go from `NUMERIC(14,4)` to `NUMERIC(24,4)`.** Same 4 decimals, so stored values and responses do not change; a wider precision needs no table rewrite. Without it one stock like BINI fails the whole morning run. Alternative: skip such a stock, which needs an error path and leaves it without a chart.
+7. **Price columns go from `NUMERIC(14,4)` to `NUMERIC(24,4)`.** Same 4 decimals, so stored values and responses do not change; a wider precision needs no table rewrite. Without it, opening one such stock makes every later morning run fail: VCIG, which the app's search finds, reaches 1.15 × 10¹⁰ (checked 14 Dec 2026; BINI is not in our symbol list today). Alternative: skip such a stock, which needs an error path and leaves it without a chart.
 
 ## Risks / Trade-offs
 

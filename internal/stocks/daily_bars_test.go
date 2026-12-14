@@ -108,7 +108,7 @@ func TestRefreshDailyBars(t *testing.T) {
 func TestSaveDailyBarsHugeAdjustedPrice(t *testing.T) {
 	db := storetest.Pool(t)
 	seedSymbols(t, db)
-	if err := SaveDailyBars(context.Background(), db, "NVDA", []provider.Bar{dailyBar("2021-12-14", 5.147e17, 0)}); err != nil {
+	if _, err := SaveDailyBars(context.Background(), db, "NVDA", []provider.Bar{dailyBar("2021-12-14", 5.147e17, 0)}); err != nil {
 		t.Fatal(err)
 	}
 	if got := storedDailyBars(t, db)["2021-12-14"]; got.close != 5.147e17 {

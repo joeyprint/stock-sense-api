@@ -1,6 +1,6 @@
 # Phase 2 backend plan: indicators, signals, AI insight
 
-Status: B8 approved to start (14 Dec 2026), OpenSpec change `adjusted-price-history` waiting for review. Open questions at the end. Source: artifact "แผน Phase 2 Indicator และ AI Insight" (slug d906b3d1-d2cd-47bc-8f7a-3db88f20b733). Phase 1: `docs/PLAN.md`.
+Status: B8 approved to start (14 Dec 2026), built, waiting for the release. Open questions at the end. Source: artifact "แผน Phase 2 Indicator และ AI Insight" (slug d906b3d1-d2cd-47bc-8f7a-3db88f20b733). Phase 1: `docs/PLAN.md`.
 Sizes: S = 0.5–1 day, M = 2–3 days, L = 4–5 days.
 
 ## Order
@@ -54,12 +54,14 @@ Checked 14 Dec 2026 on real data:
 - **Splits are not adjusted** (`adjustment=raw`). NFLX goes 1112.17 → 110.29 on 17 Nov 2025, SNDK 755.16 → 79.24 on 20 Nov 2026 (also TQQQ, NVDL). Charts and % change are wrong today: SNDK 6M compares with 1980.10. EMA/RSI would be wrong for months. With `adjustment=split` these four jumps disappear.
 - **2 years is too short for EMA 200.** NVDA: 192.90 with 2 years, 193.18 with 5 or 10. At the left edge of the 1Y chart: 160.31 vs 163.70. Weekly EMA 50: 188.53 vs 189.21. With 5 years all match 10 years to 2 decimals.
 
-- [ ] B8.1 Migration: wider price columns (BINI's adjusted price reaches 5 × 10¹⁷ and would fail the whole job). Alpaca bars use `adjustment=split`; history constant 2 → 5 years (1,254 bars a stock, still one Alpaca page)
-- [ ] B8.2 `update-daily-bars` fetches the full 5 years for every stored stock each morning, so a new split corrects itself and old 2-year rows are filled. About 13 pages per 100 stocks, limit is 200 a minute. Request-time top-up stays as it is
-- [ ] B8.3 `SaveDailyBars` skips rows that did not change (`IS DISTINCT FROM`), so the morning run does not rewrite the table on Neon
-- [ ] B8.4 Update specs `stocks`, `watchlist` and the "2 years" text in `openapi.yaml`
+- [x] B8.1 Migration: wider price columns (VCIG's adjusted price reaches 1.15 × 10¹⁰ and would fail the whole job). Alpaca bars use `adjustment=split`; history constant 2 → 5 years (1,254 bars a stock, still one Alpaca page)
+- [x] B8.2 `update-daily-bars` fetches the full 5 years for every stored stock each morning, so a new split corrects itself and old 2-year rows are filled. About 13 pages per 100 stocks, limit is 200 a minute. Request-time top-up stays as it is
+- [x] B8.3 `SaveDailyBars` skips rows that did not change (`IS DISTINCT FROM`), so the morning run does not rewrite the table on Neon
+- [x] B8.4 Update specs `stocks`, `watchlist` and the "2 years" text in `openapi.yaml`
 - [ ] B8.5 Deploy, run `stocksense-daily` once
 - [ ] Done when: no split jump left for NFLX, SNDK, TQQQ, NVDL; SNDK 6M % matches TradingView; AAPL before/after JSON identical; second job run changes 0 finished days
+
+Checked locally 14 Dec 2026: the first job run changed 17,181 rows for 25 stocks, the second 0 (about 3.5 s each). SNDK 6M went from −95.61% to −65.04%; AAPL's finished days are identical. Split-adjusted closes of 6 stocks match Yahoo Finance over 5 years (6,479 days, 2 of them off by more than 0.1%, worst 0.141%). First view of a new stock: 1.16 s before, 1.22 s after.
 
 Known limit: on the day of a split, 1M–YTD stay wrong until the next 05:30 run (1D is right).
 

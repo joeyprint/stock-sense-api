@@ -151,36 +151,6 @@ func (q *Queries) NewestDailyBarDate(ctx context.Context, symbol string) (pgtype
 	return newest, err
 }
 
-const newestDailyBarDates = `-- name: NewestDailyBarDates :many
-SELECT symbol, max(date)::date AS newest FROM daily_bars GROUP BY symbol ORDER BY newest, symbol
-`
-
-type NewestDailyBarDatesRow struct {
-	Symbol string
-	Newest pgtype.Date
-}
-
-// Every symbol with stored daily bars, oldest newest-date first (update-daily-bars batches in this order).
-func (q *Queries) NewestDailyBarDates(ctx context.Context) ([]NewestDailyBarDatesRow, error) {
-	rows, err := q.db.Query(ctx, newestDailyBarDates)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []NewestDailyBarDatesRow
-	for rows.Next() {
-		var i NewestDailyBarDatesRow
-		if err := rows.Scan(&i.Symbol, &i.Newest); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const saveCompanyProfile = `-- name: SaveCompanyProfile :exec
 WITH saved AS (
     INSERT INTO company_profiles (symbol, name, industry, logo_url, website, ipo_date, market_cap, profile_found, fetched_at)
@@ -231,6 +201,8 @@ FROM (SELECT unnest($2::date[]) AS date, unnest($3::float8[]) AS open, unnest($4
              unnest($5::float8[]) AS low, unnest($6::float8[]) AS close, unnest($7::bigint[]) AS volume) AS incoming
 ON CONFLICT (symbol, date) DO UPDATE SET
     open = EXCLUDED.open, high = EXCLUDED.high, low = EXCLUDED.low, close = EXCLUDED.close, volume = EXCLUDED.volume
+WHERE (daily_bars.open, daily_bars.high, daily_bars.low, daily_bars.close, daily_bars.volume)
+    IS DISTINCT FROM (EXCLUDED.open, EXCLUDED.high, EXCLUDED.low, EXCLUDED.close, EXCLUDED.volume)
 `
 
 type SaveDailyBarsParams struct {
@@ -243,7 +215,8 @@ type SaveDailyBarsParams struct {
 	Volumes []int64
 }
 
-// Upsert: the newest stored day is fetched again, so a bar still forming today gets its final values.
+// Upsert: stored days are fetched again, so a bar still forming today gets its final values and a split
+// restates older ones. Rows that did not change are left alone; the result counts the ones written.
 func (q *Queries) SaveDailyBars(ctx context.Context, arg SaveDailyBarsParams) (int64, error) {
 	result, err := q.db.Exec(ctx, saveDailyBars,
 		arg.Symbol,
@@ -258,4 +231,28 @@ func (q *Queries) SaveDailyBars(ctx context.Context, arg SaveDailyBarsParams) (i
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const symbolsWithDailyBars = `-- name: SymbolsWithDailyBars :many
+SELECT DISTINCT symbol FROM daily_bars ORDER BY symbol
+`
+
+func (q *Queries) SymbolsWithDailyBars(ctx context.Context) ([]string, error) {
+	rows, err := q.db.Query(ctx, symbolsWithDailyBars)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var symbol string
+		if err := rows.Scan(&symbol); err != nil {
+			return nil, err
+		}
+		items = append(items, symbol)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
