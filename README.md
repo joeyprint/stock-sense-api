@@ -118,7 +118,8 @@ It needs a clean git tree and `GCP_PROJECT` in `.env`. It stops at the first fai
 
 - A rollback does not undo migrations, so each migration must also work with the previous version. After a rollback, traffic stays on that revision until `gcloud run services update-traffic stocksense-api --to-latest`.
 - Change a secret: `printf %s "$value" | gcloud secrets versions add <NAME> --data-file=-`, then `make deploy`. Destroy the old version (`gcloud secrets versions destroy`); six active versions are free.
-- Check from outside with `GET /api/v1/ping` and the key. `/healthz` may be blocked by Cloud Run, and polling it keeps the database awake.
+- Check from outside with `GET /api/v1/ping` and the key. Cloud Run blocks `/healthz` from outside.
+- Keep database apps off production when not in use: one left open sends `SELECT 1` every 30 s and Neon never sleeps, and the free plan covers about 400 hours a month.
 - Production and local development use the same Alpaca and Finnhub keys, so they share the rate limits.
 
 <details>

@@ -10,6 +10,7 @@ Phase 2 plan: docs/PLAN-PHASE2.md. Phase 1 plan: docs/PLAN.md (source: the "แ�
 - `make dev` starts Postgres (docker compose), runs migrations, serves on :8080
 - `make test` (unit, no DB), `make test-all` (unit + DB tests, starts Postgres), `make lint`, `make build`
 - `go run ./cmd/migrate [up|down|status]`
+- `make deploy` releases the committed code to production (Cloud Run + Neon, Singapore): image, migrations, daily job, API. Setup, rollback and secrets: README "Deploy"
 
 ## Layout
 - `cmd/api` HTTP server, `cmd/worker` scheduled jobs, `cmd/migrate` goose runner
@@ -38,4 +39,5 @@ Phase 2 plan: docs/PLAN-PHASE2.md. Phase 1 plan: docs/PLAN.md (source: the "แ�
 - B4 done: `GET /api/v1/stocks/{symbol}/candles?range=` (1H 1-minute, 1D 5-minute 04:00–20:00 New York, 1M–YTD daily from the `changes` reference); `delayed` follows trading in any session; `go run ./cmd/worker update-daily-bars`.
 - B5 done: `GET/POST /api/v1/watchlist`, `DELETE /api/v1/watchlist/{symbol}`, `PATCH /api/v1/watchlist/order` (at most 50, new stocks at the end, inactive stocks stay with `active: false`, 5-year backfill on add); logic in `internal/watchlist`; `update-daily-bars` also backfills watchlist stocks with no bars.
 - B6 done: `GET /api/v1/watchlist?page=&pageSize=` with `quote` per item and one `source` (quotes in `internal/stocks/quotes.go`, sharing the details cache); POST/PATCH answer with quotes; token-bucket limiter per provider with 429 retry (`internal/provider/limit.go`); `go run ./cmd/worker daily`.
-- Next: F0–F4 (frontend repo), then B7 deploy + scheduling `worker daily`, then F5. DB tests use `storetest.Pool(t)`. Untested live behaviour is listed in docs/PLAN.md "Live checks to run later".
+- B7 in progress: API live on Cloud Run with Neon Postgres 18, `worker daily` scheduled at 05:30 Bangkok, released as v0.1.0 (`main` = what runs in production, work happens on `develop`). Left: two unattended morning runs in a row (14 Dec passed, 15 Dec next).
+- Next: finish B7, then F5. DB tests use `storetest.Pool(t)`. Untested live behaviour is listed in docs/PLAN.md "Live checks to run later".
