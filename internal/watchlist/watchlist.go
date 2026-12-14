@@ -168,7 +168,7 @@ func (service *Service) Add(ctx context.Context, symbol string) (item Item, crea
 	return items[0], created, errors.Join(providerErr, quoteErr), err
 }
 
-// backfill stores 2 years of daily bars for a stock that has none yet.
+// backfill stores the daily bar history of a stock that has none yet.
 func (service *Service) backfill(ctx context.Context, symbol string) (providerErr, err error) {
 	newest, err := queries.New(service.db).NewestDailyBarDate(ctx, symbol)
 	if err != nil || newest.Valid {

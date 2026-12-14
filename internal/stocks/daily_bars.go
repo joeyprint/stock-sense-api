@@ -14,6 +14,14 @@ import (
 // sipDelay: the free Alpaca plan only serves SIP data at least this old.
 const sipDelay = 15 * time.Minute
 
+// historyYears of daily bars are kept per symbol. With 2, EMA 200 is still 2% off where the 1Y chart starts.
+const historyYears = 5
+
+// HistoryStart is where a symbol's daily bars begin.
+func HistoryStart(now time.Time) time.Time {
+	return now.AddDate(-historyYears, 0, 0)
+}
+
 var newYork = mustLoadLocation("America/New_York")
 
 func mustLoadLocation(name string) *time.Location {
@@ -29,7 +37,7 @@ type DailyBarSource interface {
 	DailyBars(ctx context.Context, symbols []string, start, end time.Time) (map[string][]provider.Bar, error)
 }
 
-// RefreshDailyBars stores SIP daily bars for symbol: 2 years when none are stored, otherwise
+// RefreshDailyBars stores SIP daily bars for symbol: from HistoryStart when none are stored, otherwise
 // from the newest stored date onward, so a bar still forming today is updated to its final
 // values on a later call. A provider failure is returned as providerErr and stores nothing;
 // err is a database failure.
@@ -39,7 +47,7 @@ func RefreshDailyBars(ctx context.Context, db queries.DBTX, source DailyBarSourc
 	if err != nil {
 		return nil, err
 	}
-	start := now.AddDate(-2, 0, 0)
+	start := HistoryStart(now)
 	if newest.Valid {
 		start = time.Date(newest.Time.Year(), newest.Time.Month(), newest.Time.Day(), 0, 0, 0, 0, newYork)
 	}
