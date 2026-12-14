@@ -56,6 +56,7 @@ type Bar struct {
 
 // DailyBars returns SIP daily bars per symbol between start and end,
 // following next_page_token because the bar limit counts across all symbols.
+// Prices and volumes are split-adjusted: after a split Alpaca restates every earlier bar.
 // A daily bar's close is the official regular-session close; its volume includes extended hours.
 // Call it on a client built with the data API URL. Keep end at least 15 minutes old (free SIP plan):
 // it is sent as a full time because an end date of today is refused with 403.
@@ -78,7 +79,7 @@ func (client *Alpaca) bars(ctx context.Context, symbols []string, timeframe stri
 			"symbols":    {strings.Join(symbols, ",")},
 			"timeframe":  {timeframe},
 			"feed":       {"sip"},
-			"adjustment": {"raw"},
+			"adjustment": {"split"},
 			"limit":      {"10000"},
 			"start":      {start.UTC().Format(time.RFC3339)},
 			"end":        {end.UTC().Format(time.RFC3339)},
@@ -109,13 +110,14 @@ func (client *Alpaca) bars(ctx context.Context, symbols []string, timeframe stri
 // with end at least 15 minutes old.
 func (client *Alpaca) LatestMinuteBar(ctx context.Context, symbol string, end time.Time) (bar Bar, found bool, err error) {
 	params := url.Values{
-		"symbols":   {symbol},
-		"timeframe": {"1Min"},
-		"feed":      {"sip"},
-		"sort":      {"desc"},
-		"limit":     {"1"},
-		"start":     {end.AddDate(0, 0, -7).UTC().Format(time.RFC3339)},
-		"end":       {end.UTC().Format(time.RFC3339)},
+		"symbols":    {symbol},
+		"timeframe":  {"1Min"},
+		"feed":       {"sip"},
+		"adjustment": {"split"}, // same scale as the daily closes it is compared with
+		"sort":       {"desc"},
+		"limit":      {"1"},
+		"start":      {end.AddDate(0, 0, -7).UTC().Format(time.RFC3339)},
+		"end":        {end.UTC().Format(time.RFC3339)},
 	}
 	var page struct {
 		Bars map[string][]Bar `json:"bars"`

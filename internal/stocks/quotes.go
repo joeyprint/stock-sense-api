@@ -104,7 +104,7 @@ func sparkline(closes []queries.DailyClosesSinceRow, sessionDate time.Time) []fl
 
 // refreshDailyBarsOf tops up the stored daily bars of symbols not refreshed in the last minute:
 // one Alpaca request from the oldest newest-stored date. A symbol with no bars yet gets its own
-// 2-year backfill, like the details page.
+// full-history backfill, like the details page.
 func (service *Service) refreshDailyBarsOf(ctx context.Context, symbols []string, now time.Time) (providerErr, err error) {
 	store := queries.New(service.db)
 	var stale []string

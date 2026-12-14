@@ -59,7 +59,7 @@ func TestAlpacaDailyBars(t *testing.T) {
 	fakeAlpaca := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		query := r.URL.Query()
 		requests = append(requests, query.Get("page_token"))
-		want := map[string]string{"symbols": "AAPL,NVDA", "timeframe": "1Day", "feed": "sip", "adjustment": "raw", "limit": "10000", "start": "2026-11-03T00:00:00Z", "end": "2026-12-07T00:00:00Z"}
+		want := map[string]string{"symbols": "AAPL,NVDA", "timeframe": "1Day", "feed": "sip", "adjustment": "split", "limit": "10000", "start": "2026-11-03T00:00:00Z", "end": "2026-12-07T00:00:00Z"}
 		for name, value := range want {
 			if query.Get(name) != value {
 				t.Errorf("%s = %q, want %q", name, query.Get(name), value)
@@ -112,7 +112,7 @@ func TestAlpacaLatestMinuteBar(t *testing.T) {
 		t.Run(testCase.name, func(t *testing.T) {
 			fakeAlpaca := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				query := r.URL.Query()
-				want := map[string]string{"symbols": "NVDA", "timeframe": "1Min", "feed": "sip", "sort": "desc", "limit": "1",
+				want := map[string]string{"symbols": "NVDA", "timeframe": "1Min", "feed": "sip", "adjustment": "split", "sort": "desc", "limit": "1",
 					"start": "2026-12-02T02:45:00Z", "end": "2026-12-09T02:45:00Z"}
 				for name, value := range want {
 					if query.Get(name) != value {
@@ -157,7 +157,7 @@ func TestAlpacaIntradayBars(t *testing.T) {
 	end := time.Date(2026, 12, 10, 15, 17, 0, 0, time.UTC)
 	fakeAlpaca := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		query := r.URL.Query()
-		want := map[string]string{"symbols": "NVDA", "timeframe": "5Min", "feed": "sip", "start": "2026-12-05T09:00:00Z", "end": "2026-12-10T15:17:00Z"}
+		want := map[string]string{"symbols": "NVDA", "timeframe": "5Min", "feed": "sip", "adjustment": "split", "start": "2026-12-05T09:00:00Z", "end": "2026-12-10T15:17:00Z"}
 		for name, value := range want {
 			if query.Get(name) != value {
 				t.Errorf("%s = %q, want %q", name, query.Get(name), value)

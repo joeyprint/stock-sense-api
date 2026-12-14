@@ -69,8 +69,8 @@ func TestRefreshDailyBars(t *testing.T) {
 	if providerErr, err := RefreshDailyBars(ctx, db, source, "NVDA", now); err != nil || providerErr != nil {
 		t.Fatal(err, providerErr)
 	}
-	if !source.start.Equal(now.AddDate(-2, 0, 0)) || !source.end.Equal(now.Add(-15*time.Minute)) || source.symbolsSent[0] != "NVDA" {
-		t.Fatalf("first call asked %v .. %v for %v, want 2 years back to 15 minutes ago", source.start, source.end, source.symbolsSent)
+	if !source.start.Equal(now.AddDate(-5, 0, 0)) || !source.end.Equal(now.Add(-15*time.Minute)) || source.symbolsSent[0] != "NVDA" {
+		t.Fatalf("first call asked %v .. %v for %v, want 5 years back to 15 minutes ago", source.start, source.end, source.symbolsSent)
 	}
 	if got := storedDailyBars(t, db); len(got) != 3 || got["2026-12-04"] != (storedBar{138.81, 346613232}) {
 		t.Fatalf("stored = %+v", got)
@@ -102,4 +102,16 @@ func TestRefreshDailyBars(t *testing.T) {
 			t.Fatalf("stored %d bars, want 3", len(got))
 		}
 	})
+}
+
+// BINI's 2021 price after all its reverse splits (checked 14 Dec 2026).
+func TestSaveDailyBarsHugeAdjustedPrice(t *testing.T) {
+	db := storetest.Pool(t)
+	seedSymbols(t, db)
+	if err := SaveDailyBars(context.Background(), db, "NVDA", []provider.Bar{dailyBar("2021-12-14", 5.147e17, 0)}); err != nil {
+		t.Fatal(err)
+	}
+	if got := storedDailyBars(t, db)["2021-12-14"]; got.close != 5.147e17 {
+		t.Fatalf("close = %v, want 5.147e17", got.close)
+	}
 }
