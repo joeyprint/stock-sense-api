@@ -1,16 +1,14 @@
 # Phase 1 plan: stock data (search, stock details, watchlist)
 
 Goal: get US stock data into our own system first; dashboard, signals and the indicator helper come in Phase 2.
-Order: Backend B0–B6, then Frontend F0–F4, then B7 (deploy to production), then F5 (PWA on the phone needs the hosted API). Agreed 11 Dec 2026. FE could start once B2 was done.
+Order: Backend B0–B6, then Frontend F0–F4, then B7 (deploy to production), which closes Phase 1. F5 moved to Phase 2 as its first task; the app icon and manifest (PWA install) are in Phase 2 too. Agreed 11 Dec 2026. FE could start once B2 was done.
 Sizes: S = 0.5–1 day, M = 2–3 days, L = 4–5 days.
 
-### Waits until after the frontend (F0–F4)
-Backend B0–B6 is done (11 Dec 2026), so the frontend can start now. These wait until F0–F4 are done:
-- **B7 Deploy production**: choose the host for the Go service and Postgres (see Open decisions, check prices first), deploy one production environment, schedule `go run ./cmd/worker daily` at 05:30 Bangkok, optional alert on the job's Warn log.
-- **F5 PWA**: installing on the phone needs the API and the web app on HTTPS hosts, so it follows B7.
-- **Live checks 8 and 13**: need the scheduled job and the production host.
+### Where things stand (14 Dec 2026)
+Backend B0–B6 and frontend F0–F4 are done, and the API and the web app are in production (B7, API v0.1.0). Still open:
+- **B7**: the 05:30 job passing two mornings in a row: 14 Dec passed, 15 Dec next. The phone over HTTPS passed 13 Dec. Phase 1 closes when this passes.
 
-While the frontend is built: run `make dev` (API on :8080) and point the frontend at it with the `X-API-Key` from `.env`; nothing runs the daily jobs, so run `go run ./cmd/worker daily` by hand before a work session (about 25 s). Live checks 1–7 and 9–12 can run any time their window comes.
+Locally nothing runs the daily jobs, so run `go run ./cmd/worker daily` by hand before a work session (about 25 s).
 
 Market data: Alpaca SIP feed only (all US exchanges, matches Nasdaq), at least 15 minutes old: the free plan's limit. No IEX. While the market is open, prices are 15 minutes late and provider data carries `source.delayed: true`; once it closes the data is complete.
 
@@ -108,10 +106,10 @@ Plan: OpenSpec change `watchlist-quotes` (approved 11 Dec 2026). Pagination like
 - [x] OpenAPI covers every route (checked 11 Dec 2026)
 - [x] Done when: 20-symbol watchlist loads in one call under 500 ms while Alpaca connections are open (criterion agreed 11 Dec 2026). Passed 11 Dec 2026 from Bangkok: 0.31 and 0.33 s after the 60 s cache expired, 15 ms cached, every item quoted, no warnings; `make lint test-all` passes. A load that has to open new connections (first after a restart, and once after a 62 s gap) took about 1 s; live check 13 re-measures from the B7 host
 
-### B7 Deploy · `todo` (after F0–F4)
-- [ ] Choose host for the Go service and Postgres (check current prices first)
-- [ ] Deploy to production (one environment; local `make dev` stays dev)
-- [ ] Schedule `worker daily` at 05:30 Bangkok (moved from B1/B2/B4/B6)
+### B7 Deploy · `in progress`
+- [x] Choose host for the Go service and Postgres: Google Cloud Run + Neon Postgres 18, both in Singapore (13 Dec 2026)
+- [x] Deploy to production with `make deploy` (one environment; local `make dev` stays dev). Live 13 Dec 2026 as v0.1.0: `/api/v1/ping` answers 200 with the key and 401 without it, search "nv" returns NVDA first. From Bangkok: search about 0.2 s, first request after 22 idle minutes 0.85 s with Neon awake, and 1.7–2.4 s in real use when both the API and Neon had to start (14 Dec). `/healthz` is blocked by Cloud Run from outside (404)
+- [x] Schedule `worker daily` at 05:30 Bangkok (moved from B1/B2/B4/B6): Cloud Scheduler starts the Cloud Run job; one manual trigger through the scheduler succeeded 13 Dec 2026
 - [ ] Optional: alert when the job logs that watchlist stocks still have no daily bars
 - [ ] Done when: the phone reaches the API over HTTPS and the jobs run every morning without help
 
@@ -128,12 +126,12 @@ Things tests cover but real data has not shown yet. Thai times are for US winter
 | 5 | `1D` candles during overnight show the previous day 04:00–20:00 only | 09:15–15:45, Mon–Fri | B4 round 3 (done) | pass | 11 Dec 14:45: 192 five-minute bars, 10 Dec 04:00–19:55 New York, no gaps, no overnight bars |
 | 6 | `1H` candles during overnight | 09:15–15:45, Mon–Fri | B4 round 3 (done) | pass | 11 Dec 14:45: 60 one-minute bars 01:31–02:30 New York, `delayed: true` |
 | 7 | Half-day session: `1D` on the 13:00 New York early close | after 25 Dec 2026 01:15 (24 Dec New York, confirmed on the Alpaca calendar); later ones: check `/v2/calendar` | B4 round 3 (done) | todo | |
-| 8 | `update-daily-bars` rewrites the previous day's volume on the next run | two mornings in a row after the job is scheduled | B4 round 4, B7 schedule | todo | |
-| 9 | Finnhub 429 (more than 60 new symbols a minute): stored profile served, `profile: null` otherwise | any time | best after the B6 rate limiter | todo | not run: 60+ first views each backfill 2 years into the dev DB; wait for B6 |
-| 10 | Swagger UI at `/swagger` looks right in a browser | any time | Chrome extension connected | todo | 11 Dec: `/swagger` returns 200, extension not connected |
+| 8 | `update-daily-bars` rewrites the previous day's volume on the next run | two mornings in a row after the job is scheduled | B4 round 4, B7 schedule | todo | 14 Dec: the 05:30 job ran without help (sync, dollar volume, 20 stocks' daily bars, exit 0), but no trading day lies between it and the run before. Compare the 14 Dec volume after the 15 Dec run and again after the 16 Dec run |
+| 9 | Finnhub 429 (more than 60 new symbols a minute): stored profile served, `profile: null` otherwise | any time | best after the B6 rate limiter | pass | 14 Dec: Finnhub itself answered 429 after 59 calls, with `x-ratelimit-reset` 52 s ahead. The app, run against a local server replaying that 429 (not Finnhub): NVDA kept its 8-day-old profile, TSLA got `profile: null` with price and changes, AAPL got its profile on the retry. All answered 200 but only after about 54 s, because the app waits for the reset even when a stored profile exists |
+| 10 | Swagger UI at `/swagger` looks right in a browser | any time | Chrome extension connected | pass | 14 Dec, headless Chrome: page renders, all 9 operations in 4 groups, Authorize button and schemas shown; `Try it out` not clicked |
 | 11 | Search "nvidea" stays under 100 ms as `symbols` grows | after each `sync-symbols` growth | none | pass | 11 Dec, 13,263 symbols: first call 100 ms (cold), then 44–72 ms, NVDA first; rerun after growth |
 | 12 | `1H` candles during after-hours | 04:15–08:00, Tue–Sat | B4 round 3 (done) | todo | |
-| 13 | 20-stock watchlist page under 500 ms with a cold cache, measured from the production host (new connections are much cheaper near Alpaca than from Bangkok) | any time after deploy | B7 | todo | 11 Dec from Bangkok: 0.31–0.33 s with open connections, about 1 s when connections had to be opened |
+| 13 | 20-stock watchlist page under 500 ms with a cold cache, measured from the production host (new connections are much cheaper near Alpaca than from Bangkok) | any time after deploy | B7 | pass | Accepted by Joey 14 Dec: about 700 ms is fine, the 500 ms limit no longer applies here. 13 Dec from production: 528, 532 and 773 ms on the server (0.67–1.07 s seen from Bangkok) after the 60 s cache expired, about 50 ms cached, every item quoted. 11 Dec from Bangkok: 0.31–0.33 s with open connections, about 1 s when connections had to be opened |
 
 ## API
 
@@ -158,10 +156,8 @@ Envelope: `{ data }`; errors `{ error: { code, message, details?, requestId, tim
 | F2 | Search: mobile sheet, desktop navbar field, 250 ms debounce, recent searches, optimistic star | M |
 | F3 | Stock details: price header, Lightweight Charts candles + volume, ranges 1H–YTD, company info, star; Indicator button UI only; shade pre-market and after-hours on the 1D chart (explained later in the Indicator Helper) | L |
 | F4 | Watchlist on Overview: sparkline, price, ▲▼ change, refresh every 60 s while market is open; inactive row grey with "หยุดซื้อขาย", opens a remove sheet instead of details; "—" while `quote` is null. Infinite scroll by `page` (10 a page); after a delete reload loaded pages (later items move up one); new stocks go to the end; refresh only visible pages; reorder mode loads `pageSize=50` first | M |
-| F5 | PWA manifest, Bangkok time, "SIP, 15 min delayed" label while the market is open, contrast and 48 px targets | S |
+| F5 | Moved to Phase 2, first task: Bangkok time, "ล่าช้า 15 นาที" label while the market is open, contrast and 48 px targets | S |
 
 ## Open decisions
-- Host for the Go service (Fly.io or Render suggested; check prices). Needed for B7.
-- Neon vs Supabase.
 - 1H chart range in Phase 1 (suggested yes, not stored).
 - Backfill only viewed + watchlist symbols (suggested) vs all of S&P 500.
