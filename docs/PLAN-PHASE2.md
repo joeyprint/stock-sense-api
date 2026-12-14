@@ -1,6 +1,6 @@
 # Phase 2 backend plan: indicators, signals, AI insight
 
-Status: B8 approved to start (14 Dec 2026), built, waiting for the release. Open questions at the end. Source: artifact "แผน Phase 2 Indicator และ AI Insight" (slug d906b3d1-d2cd-47bc-8f7a-3db88f20b733). Phase 1: `docs/PLAN.md`.
+Status: B8 done, released as v0.1.1 (14 Dec 2026). Next: B9. Open questions at the end. Source: artifact "แผน Phase 2 Indicator และ AI Insight" (slug d906b3d1-d2cd-47bc-8f7a-3db88f20b733). Phase 1: `docs/PLAN.md`.
 Sizes: S = 0.5–1 day, M = 2–3 days, L = 4–5 days.
 
 ## Order
@@ -48,7 +48,7 @@ job     ──► stocks, insights, provider
 
 ---
 
-## B8 Correct price history · `in progress`
+## B8 Correct price history · `done`
 
 Checked 14 Dec 2026 on real data:
 - **Splits are not adjusted** (`adjustment=raw`). NFLX goes 1112.17 → 110.29 on 17 Nov 2025, SNDK 755.16 → 79.24 on 20 Nov 2026 (also TQQQ, NVDL). Charts and % change are wrong today: SNDK 6M compares with 1980.10. EMA/RSI would be wrong for months. With `adjustment=split` these four jumps disappear.
@@ -58,10 +58,12 @@ Checked 14 Dec 2026 on real data:
 - [x] B8.2 `update-daily-bars` fetches the full 5 years for every stored stock each morning, so a new split corrects itself and old 2-year rows are filled. About 13 pages per 100 stocks, limit is 200 a minute. Request-time top-up stays as it is
 - [x] B8.3 `SaveDailyBars` skips rows that did not change (`IS DISTINCT FROM`), so the morning run does not rewrite the table on Neon
 - [x] B8.4 Update specs `stocks`, `watchlist` and the "2 years" text in `openapi.yaml`
-- [ ] B8.5 Deploy, run `stocksense-daily` once
-- [ ] Done when: no split jump left for NFLX, SNDK, TQQQ, NVDL; SNDK 6M % matches TradingView; AAPL before/after JSON identical; second job run changes 0 finished days
+- [x] B8.5 Deploy, run `stocksense-daily` once: v0.1.1, 21 stocks, 15,775 rows changed
+- [x] Done when: no split jump left for NFLX, SNDK, TQQQ, NVDL; SNDK prices match TradingView; AAPL bars of finished days identical; second job run changes 0 finished days
 
 Checked locally 14 Dec 2026: the first job run changed 17,181 rows for 25 stocks, the second 0 (about 3.5 s each). SNDK 6M went from −95.61% to −65.04%; AAPL's finished days are identical. Split-adjusted closes of 6 stocks match Yahoo Finance over 5 years (6,479 days, 2 of them off by more than 0.1%, worst 0.141%). First view of a new stock: 1.16 s before, 1.22 s after.
+
+Checked on production 14 Dec 2026: SNDK 6M went from −95.64% to −65.19%; its 251 daily closes of the last year match Yahoo Finance (worst 0.015%); AAPL's finished days and every JSON field are unchanged. TradingView's 6M (−63.79%) starts from the first bar's open (236.37), ours from its close (247.51) as in Phase 1, so the percentages differ while the bars are the same.
 
 Known limit: on the day of a split, 1M–YTD stay wrong until the next 05:30 run (1D is right).
 

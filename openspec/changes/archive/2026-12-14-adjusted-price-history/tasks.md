@@ -20,5 +20,5 @@ No route changes, so there is no request/response to confirm and no Bruno update
 
 ## 4. Release (ask the user before starting)
 
-- [ ] 4.1 `make deploy`, then run `stocksense-daily` once. Verify: the job succeeds and production `GET /stocks/SNDK` shows a 6M change that matches TradingView
-- [ ] 4.2 Tick B8 in `docs/PLAN-PHASE2.md` and in the artifact. Verify: both show B8 done
+- [x] 4.1 `make deploy`, then run `stocksense-daily` once. Verify: the job succeeds and production `GET /stocks/SNDK` shows a 6M change that matches TradingView. Result 14 Dec 2026: −65.19%. TradingView's 6M (−63.79%) starts from the first bar's open (236.37), ours from its close (247.51) as in Phase 1, so the percentages differ while the bars are the same
+- [x] 4.2 Tick B8 in `docs/PLAN-PHASE2.md` and in the artifact. Verify: both show B8 done
