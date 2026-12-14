@@ -112,12 +112,14 @@ It needs a clean git tree and `GCP_PROJECT` in `.env`. It stops at the first fai
 |---|---|
 | API URL | `gcloud run services describe stocksense-api --format='value(status.url)'` |
 | Results of the 05:30 job | `gcloud run jobs executions list --job=stocksense-daily` |
+| Errors and warnings of the job, last 2 days | `gcloud logging read '(resource.labels.job_name="stocksense-daily" OR resource.labels.job_id="stocksense-daily") AND (severity>=ERROR OR jsonPayload.level=("WARN" OR "ERROR"))' --freshness=2d` (without `--region`) |
 | Run the daily job now | `gcloud run jobs execute stocksense-daily --wait` |
 | List versions | `gcloud run revisions list --service=stocksense-api` |
 | Roll back the API | `gcloud run services update-traffic stocksense-api --to-revisions=<revision>=100` |
 
 - A rollback does not undo migrations, so each migration must also work with the previous version. After a rollback, traffic stays on that revision until `gcloud run services update-traffic stocksense-api --to-latest`.
 - Change a secret: `printf %s "$value" | gcloud secrets versions add <NAME> --data-file=-`, then `make deploy`. Destroy the old version (`gcloud secrets versions destroy`); six active versions are free.
+- An email "StockSense daily job needs attention" means the 05:30 job failed, logged a warning or an error, or could not be started (at most one email an hour). Look at its results first: the job retries once, so it may have succeeded already. If not, read the errors, fix the cause and run it again; running it twice is safe. No email comes when the scheduler is paused.
 - Check from outside with `GET /api/v1/ping` and the key. Cloud Run blocks `/healthz` from outside.
 - Keep database apps off production when not in use: one left open sends `SELECT 1` every 30 s and Neon never sleeps, and the free plan covers about 400 hours a month.
 - Production and local development use the same Alpaca and Finnhub keys, so they share the rate limits.
@@ -130,7 +132,7 @@ Create the five secrets named in the `Makefile` first, then:
 ```sh
 P=$GCP_PROJECT; R=asia-southeast1; SA=stocksense-run@$P.iam.gserviceaccount.com
 gcloud services enable run.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com \
-  secretmanager.googleapis.com cloudscheduler.googleapis.com --project=$P
+  secretmanager.googleapis.com cloudscheduler.googleapis.com monitoring.googleapis.com --project=$P
 
 # images, keeping the newest 5 (0.5 GB is free)
 gcloud artifacts repositories create stocksense --repository-format=docker --location=$R --project=$P
@@ -151,6 +153,27 @@ gcloud run jobs execute stocksense-daily --wait --project=$P --region=$R
 gcloud run jobs add-iam-policy-binding stocksense-daily --member=serviceAccount:$SA --role=roles/run.invoker --project=$P --region=$R
 gcloud scheduler jobs create http stocksense-daily --schedule='30 5 * * *' --time-zone=Asia/Bangkok --location=$R --project=$P \
   --http-method=POST --uri=https://run.googleapis.com/v2/projects/$P/locations/$R/jobs/stocksense-daily:run --oauth-service-account-email=$SA
+```
+
+Email when that job has a problem: in the Google Cloud console open Monitoring → Alerting → Edit notification channels → Email → Add new and enter your address, then:
+
+```sh
+cat > /tmp/alert.json <<'EOF'
+{
+  "displayName": "StockSense daily job needs attention",
+  "documentation": {"mimeType": "text/markdown", "content": "The 05:30 job failed, logged a warning or an error, or could not be started. What to do: README, section Deploy."},
+  "combiner": "OR",
+  "conditions": [{
+    "displayName": "Failed run, warning, error or refused start",
+    "conditionMatchedLog": {"filter": "(resource.type=\"cloud_run_job\" AND resource.labels.job_name=\"stocksense-daily\" AND (severity>=ERROR OR jsonPayload.level=(\"WARN\" OR \"ERROR\"))) OR (resource.type=\"cloud_scheduler_job\" AND resource.labels.job_id=\"stocksense-daily\" AND severity>=ERROR)"}
+  }],
+  "alertStrategy": {"notificationRateLimit": {"period": "3600s"}, "autoClose": "1800s"}
+}
+EOF
+# the only channel of the project; prints its ID, not the address
+CHANNEL=$(curl -s -H "Authorization: Bearer $(gcloud auth print-access-token)" \
+  https://monitoring.googleapis.com/v3/projects/$P/notificationChannels | grep -o 'projects/[^"]*/notificationChannels/[0-9]*' | head -1); echo $CHANNEL
+gcloud monitoring policies create --policy-from-file=/tmp/alert.json --notification-channels=$CHANNEL --project=$P
 ```
 
 </details>
