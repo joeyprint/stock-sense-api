@@ -67,9 +67,11 @@ Checked on production 14 Dec 2026: SNDK 6M went from −95.64% to −65.19%; its
 
 Known limit: on the day of a split, 1M–YTD stay wrong until the next 05:30 run (1D is right).
 
-## B9 Job alert email · `todo`
+## B9 Job alert email · `in progress`
 
-- [ ] B9.1 One Cloud Monitoring log alert on `stocksense-daily`: `jsonPayload.level` is `WARN` or `ERROR`, or the execution failed. One filter covers "no daily bars", "AI failed" and later jobs
+Plan: OpenSpec change `job-alert-email`, waiting for review.
+
+- [ ] B9.1 One Cloud Monitoring log alert on `stocksense-daily`: `jsonPayload.level` is `WARN` or `ERROR`, the execution failed, or the scheduler could not start it. One filter covers "no daily bars", "AI failed" and later jobs
 - [ ] B9.2 Setup commands in README next to the Scheduler ones; the email address stays out of the repo
 - [ ] Done when: a job made to fail on purpose sends an email within 10 minutes
 
