@@ -1,0 +1,198 @@
+# Phase 2 backend plan: indicators, signals, AI insight
+
+Status: B8 approved to start (14 Dec 2026), OpenSpec change `adjusted-price-history` waiting for review. Open questions at the end. Source: artifact "แผน Phase 2 Indicator และ AI Insight" (slug d906b3d1-d2cd-47bc-8f7a-3db88f20b733). Phase 1: `docs/PLAN.md`.
+Sizes: S = 0.5–1 day, M = 2–3 days, L = 4–5 days.
+
+## Order
+
+| # | Step | Size | Needs | Routes | Why here |
+|---|---|---|---|---|---|
+| 1 | B8 Correct price history | S | – | none (values change) | Fixes a live Phase 1 bug; every indicator depends on it |
+| 2 | B9 Job alert email | S | – | none | All later steps rely on the 05:30 job |
+| 3 | B10 Indicator engine | M–L | B8 | none | Pure math, no risk to the running API |
+| 4 | B11 Indicators API | M | B10 | 1 new | FE F7 can start |
+| 5 | B12 Signals | M | B10 | 2 extended | FE F8 can start |
+| 6 | B13 AI insight | M | B12 | 1 new, 1 extended | FE F10 can start |
+
+Each step is released alone (`make deploy`) and the app works after each one.
+
+## How each step runs (same as Phase 1)
+
+1. `/openspec-propose` → Joey reads it.
+2. **API gate**: request, response, errors go to Joey. No handler code before approval.
+3. `/openspec-apply-change`, one commit per numbered group, each shown before committing.
+4. `openapi.yaml` + Bruno + "done when" check + `make lint test-all`.
+5. `/openspec-archive-change`, tick boxes here and in the artifact (`SUB` object, 0 → 1).
+
+## Keep Phase 1 working
+
+- API changes only **add** fields or routes. No rename, no removal, no type change.
+- `signal` or `insight` failing → `null` + log, never a failed page (same rule as provider failures today).
+- Existing tests stay as they are. Only expected edits: `adjustment` and history length in `provider/alpaca_test.go`, `stocks/daily_bars_test.go`, `job/daily_bars_test.go`, and new methods on test fakes.
+- Before/after check per step: save the JSON of details, candles (6 ranges) and watchlist for AAPL (no split), compare after the change; only new fields may differ.
+- Migrations only add tables, so a rollback to the previous revision still runs.
+
+## Structure (what keeps it untangled)
+
+```
+httpapi ──► stocks, watchlist, insights        HTTP only: parse, validate, envelope
+             stocks ──► signals ──► indicator  pure math, no DB, no network, no clock
+             stocks ──► insights ──► queries
+job     ──► stocks, insights, provider
+```
+
+- Arrows go one way. `indicator` and `signals` import nothing above them → rules can change without touching routes.
+- `indicator` holds one catalog: id, placement, levels, compute function. New indicator = one function + one catalog row + one test; route, validation and response shape do not change.
+- Claude sits behind one small interface in the job (like `BarSource`): tests use a fake, changing model or provider touches one file.
+- Not building: plugin system, user-defined periods, settings tables, event queue. Add when a feature needs them.
+
+---
+
+## B8 Correct price history · `in progress`
+
+Checked 14 Dec 2026 on real data:
+- **Splits are not adjusted** (`adjustment=raw`). NFLX goes 1112.17 → 110.29 on 17 Nov 2025, SNDK 755.16 → 79.24 on 20 Nov 2026 (also TQQQ, NVDL). Charts and % change are wrong today: SNDK 6M compares with 1980.10. EMA/RSI would be wrong for months. With `adjustment=split` these four jumps disappear.
+- **2 years is too short for EMA 200.** NVDA: 192.90 with 2 years, 193.18 with 5 or 10. At the left edge of the 1Y chart: 160.31 vs 163.70. Weekly EMA 50: 188.53 vs 189.21. With 5 years all match 10 years to 2 decimals.
+
+- [ ] B8.1 Migration: wider price columns (BINI's adjusted price reaches 5 × 10¹⁷ and would fail the whole job). Alpaca bars use `adjustment=split`; history constant 2 → 5 years (1,254 bars a stock, still one Alpaca page)
+- [ ] B8.2 `update-daily-bars` fetches the full 5 years for every stored stock each morning, so a new split corrects itself and old 2-year rows are filled. About 13 pages per 100 stocks, limit is 200 a minute. Request-time top-up stays as it is
+- [ ] B8.3 `SaveDailyBars` skips rows that did not change (`IS DISTINCT FROM`), so the morning run does not rewrite the table on Neon
+- [ ] B8.4 Update specs `stocks`, `watchlist` and the "2 years" text in `openapi.yaml`
+- [ ] B8.5 Deploy, run `stocksense-daily` once
+- [ ] Done when: no split jump left for NFLX, SNDK, TQQQ, NVDL; SNDK 6M % matches TradingView; AAPL before/after JSON identical; second job run changes 0 finished days
+
+Known limit: on the day of a split, 1M–YTD stay wrong until the next 05:30 run (1D is right).
+
+## B9 Job alert email · `todo`
+
+- [ ] B9.1 One Cloud Monitoring log alert on `stocksense-daily`: `jsonPayload.level` is `WARN` or `ERROR`, or the execution failed. One filter covers "no daily bars", "AI failed" and later jobs
+- [ ] B9.2 Setup commands in README next to the Scheduler ones; the email address stays out of the repo
+- [ ] Done when: a job made to fail on purpose sends an email within 10 minutes
+
+## B10 Indicator engine · `todo`
+
+`internal/indicator`: bars in, lines out; not enough data yet = null.
+
+- [ ] B10.1 Base: SMA, EMA, Wilder average (the other functions use these)
+- [ ] B10.2 Trend: EMA 20/50/200, Supertrend (10, 3), ADX 14
+- [ ] B10.3 Momentum: RSI 14, MACD (12, 26, 9)
+- [ ] B10.4 Volatility and volume: Bollinger (20, 2), ATR 14, 20-day average volume, session VWAP
+- [ ] B10.5 Daily → weekly bars (week of New York trading dates; holidays, year end)
+- [ ] B10.6 Catalog: id, placement, levels, compute function
+- [ ] B10.7 Tests: golden file per indicator from an independent library (TA-Lib) on saved NVDA bars, plus short history, flat prices, zero volume
+- [ ] Done when: NVDA RSI 14, EMA 50, EMA 200 and MACD for one finished day match TradingView to 2 decimals (Joey reads TradingView)
+
+## B11 Indicators API · `todo`
+
+- [ ] B11.1 **API gate**: contract below
+- [ ] B11.2 Move the "which bars belong to this range" part of `dailyCandles` into one function used by candles and indicators, so times always match. Existing candle tests must pass unedited
+- [ ] B11.3 Service `stocks.Indicators` (daily ranges), then 1D VWAP from the cached 5-minute bars
+- [ ] B11.4 Handler + validation + tests (400, 404, 503, short history)
+- [ ] B11.5 `openapi.yaml`, Bruno `stocks/getIndicators.yml` and an invalid case
+- [ ] Done when: 4 indicators on 1Y in under 300 ms on the server; every `time` equals the candles `time`. Add a cache only if this fails
+
+```
+GET /api/v1/stocks/NVDA/indicators?range=1Y&ids=ema20,rsi14,macd
+200
+{ "data": {
+    "symbol": "NVDA", "range": "1Y", "intervalMinutes": 1440,
+    "indicators": [
+      { "id": "ema20", "placement": "overlay", "levels": [], "zone": null,
+        "lines": [ { "name": "ema", "points": [ { "time": 1765411200, "value": 131.2 } ] } ] },
+      { "id": "rsi14", "placement": "panel", "levels": [30, 70], "zone": "NEUTRAL",
+        "lines": [ { "name": "rsi", "points": [ … ] } ] },
+      { "id": "macd", "placement": "panel", "levels": [0], "zone": null,
+        "lines": [ { "name": "macd", "points": [ … ] }, { "name": "signal", "points": [ … ] }, { "name": "histogram", "points": [ … ] } ] }
+    ],
+    "source": { "provider": "alpaca", "asOfTime": "2026-12-11T00:00:00Z", "delayed": false } } }
+```
+
+| Param | Rule |
+|---|---|
+| `range` | required: `1D`, `1M`, `6M`, `1Y`, `YTD` |
+| `ids` | required, comma separated, each id once; no other limit (the FE can show 5 overlays + 2 panels, the old limit of 6 was too low) |
+| ids on 1M–YTD | `ema20` `ema50` `ema200` `supertrend` `bb20` (overlay) · `rsi14` `macd` `adx14` `atr14` `volumeAvg20` (panel) |
+| ids on 1D | `vwap` only |
+
+Errors: 400 `INVALID_PARAMETER` (`REQUIRED`, `OUT_OF_RANGE`, `INVALID_FORMAT`) · 404 `RESOURCE_NOT_FOUND` · 503 `SERVICE_UNAVAILABLE` (1D only, Alpaca down and nothing cached).
+Point `value` is null while there is not enough history. The latest value is the last point. `zone`: rsi14 `OVERSOLD` / `NEUTRAL` / `OVERBOUGHT`, adx14 `WEAK` / `STRONG`, others null. Today's unfinished bar is included, like the chart.
+
+Changed from the artifact draft, and why:
+- `lines[]` for every indicator, not `value` for some and `macd/signal/histogram` for others → one type in OpenAPI, FE draws every line the same way, new indicators need no schema change. Supertrend = lines `up` and `down`.
+- No `last`: it repeats the last point.
+- VWAP on 1D only. It restarts every day, so on daily bars it is just (H+L+C)/3 and means nothing. 1H has no indicators. The FE session agrees.
+- `volume` → `volumeAvg20`: volume itself is already in candles.
+
+## B12 Signals · `todo`
+
+- [ ] B12.1 **Rule table gate**: points per rule, thresholds, score → label. Shown with results for 10 real stocks before the rules are final
+- [ ] B12.2 **API gate**: contract below
+- [ ] B12.3 `internal/signals`: finished daily bars → score, label, reasons, stop-loss. Daily from daily bars, monthly from weekly bars (current week included up to the last finished day). Only finished days count, so the signal does not move during trading
+- [ ] B12.4 Tests: each rule, score limits ±100, under 60 bars → null, same input → same output
+- [ ] B12.5 `signal` in details; then in each watchlist item (one query for the page)
+- [ ] B12.6 `openapi.yaml`, Bruno examples, specs `stocks` + `watchlist`
+- [ ] Done when: details and watchlist show the same signal for every watchlist stock; reasons match the chart lines; 20-stock watchlist load time before and after is written here and grows less than 100 ms
+
+```
+GET /api/v1/stocks/NVDA      adds:
+"signal": {
+  "asOfDate": "2026-12-11",
+  "daily":   { "score": 62, "label": "ADD",  "reasons": [ { "code": "EMA20_ABOVE_EMA50", "value": null }, { "code": "MACD_CROSS_UP", "value": 2 } ] },
+  "monthly": { "score": 18, "label": "HOLD", "reasons": [ { "code": "RSI_WEEKLY_NEUTRAL", "value": 55.2 } ] },
+  "risk":    { "stopLoss": 118.42, "atr": 4.92 } }
+
+GET /api/v1/watchlist        each item adds (also in POST and PATCH answers):
+"signal": { "asOfDate": "2026-12-11", "score": 62, "label": "ADD" }
+```
+
+`signal` null: under 60 finished days, or inactive. `monthly` null: under 50 weeks. `reasons[].value` (FE request) is the number the Thai text needs: the RSI value, or trading days since a cross; null when there is none. Each code's meaning is listed in `openapi.yaml`. Labels: question 4; Thai words live in the FE.
+
+Changed from the artifact draft: **no `signals` table and no `compute-signals` job.** Same bars + same rules = same result, so it is computed when read. Past signals can be recomputed from 5 years of bars at any time. A table would need syncing after every rule change or split and could disagree with the chart. Add one if the load-time check fails.
+
+## B13 AI insight · `todo`
+
+- [ ] B13.1 **API gate**: contract below
+- [ ] B13.2 Migration: `ai_insights` (symbol, as_of_date = primary key; model, score, label, summary, points, input_tokens, output_tokens, created_at)
+- [ ] B13.3 `provider/claude.go` with the official Go SDK: structured output, at most 5 calls at once, timeout per call. Refusal or cut-off answer = failure
+- [ ] B13.4 Prompt: only the numbers we send, Thai, no buy/sell orders. Try 10 stocks on 2 models; Joey picks on quality and real cost
+- [ ] B13.5 Job `ai-insight`, last in `worker daily`: active watchlist stocks with a signal and no row for that trading day → no repeat calls on weekends or reruns. A failure keeps the old insight and does not fail the run; more than half failing logs an error (B9 sends the email). No API key → skip with a log line
+- [ ] B13.6 `insight` in details, then `GET /api/v1/insights`
+- [ ] B13.7 Joey puts `ANTHROPIC_API_KEY` in Secret Manager **before** the deploy; only the daily job gets it, not the API
+- [ ] B13.8 `openapi.yaml`, Bruno folder `insights/`, new spec `insights`, `.env.example`
+- [ ] Done when: after a 05:30 run every eligible watchlist stock has an insight before 06:00; first-week cost is inside the agreed budget
+
+```
+GET /api/v1/stocks/NVDA      adds (null: never written, or not in the watchlist):
+"insight": { "asOfDate": "2026-12-11", "summary": "แนวโน้มขาขึ้นยังชัด แรงซื้อยังไม่ร้อนเกินไป",
+             "points": ["EMA 20 อยู่เหนือ EMA 50", "MACD เพิ่งตัดขึ้น"], "createdAt": "2026-12-13T22:41:00Z", "stale": false }
+
+GET /api/v1/insights?page=1&pageSize=10      (paging rules = watchlist)
+{ "data": { "items": [ { "symbol": "NVDA", "name": "NVIDIA Corporation", "signal": { "score": 62, "label": "ADD" },
+                         "summary": "…", "asOfDate": "2026-12-11", "createdAt": "2026-12-13T22:41:00Z", "stale": false } ],
+            "page": 1, "pageSize": 10, "total": 12, "totalPages": 2 } }
+```
+
+Watchlist order; stocks without an insight or inactive are left out; `signal` is the one the text was written from. Errors: 400 for bad paging. No price: the hi-fi desktop card shows one, the FE suggests removing it from the card.
+
+Changed from the artifact draft:
+- `date` (Bangkok day) → `asOfDate` (trading day). The draft would mark every insight stale on weekends and holidays, when nothing new exists to write about. `stale` = a newer finished trading day exists.
+- No `input_hash`: symbol + trading day already prevents repeat calls.
+- No `disclaimer` in the answer: fixed text, belongs in the FE.
+
+Cost for 50 stocks a day, about 1,500 tokens in and 700 out each (prices checked 14 Dec 2026, per million in/out): Opus 5.5 ($4/$20) about $1.00, Sonnet 5.5 ($2/$10) $0.50, Haiku 5.5 ($0.10/$0.50) $0.03.
+
+---
+
+## Questions
+
+Now (blocks B8 / B11):
+1. ~~B8 first, as a bug fix on production?~~ Yes (Joey, 14 Dec 2026)
+2. ~~VWAP on 1D only, no indicators on 1H?~~ Yes (Joey, 14 Dec 2026). The full B11 contract still goes through its API gate
+3. No `signals` table, compute on read. OK?
+
+Before B12:
+4. Three or four labels? The artifact says four "as in the hi-fi" (`ADD` `HOLD` `WAIT` `CAUTION`); the FE session reads three in the hi-fi (เข้าเพิ่ม / ถือ / ระวัง). (suggest three, if the hi-fi is right: fewer thresholds to explain)
+
+Before B13:
+5. Monthly budget for Claude? Model is picked from the 10-stock trial.
+6. Add the official Anthropic Go SDK as a dependency? (suggest yes: retries, typed errors, structured output)
