@@ -24,6 +24,6 @@ None.
 ## Impact
 
 - README "Deploy" section only. No deploy needed.
-- Google Cloud: one notification channel (email) and one alert policy in the production project.
+- Google Cloud: two notification channels (email and Slack) and one alert policy in the production project.
 - Cost: free today. Google plans to charge $0.35 a month per log alert, from 1 September 2027 at the earliest (pricing page read 14 Dec 2026).
 - Not affected: API, frontend, database, the job itself.

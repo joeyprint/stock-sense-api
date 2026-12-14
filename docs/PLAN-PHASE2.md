@@ -1,6 +1,6 @@
 # Phase 2 backend plan: indicators, signals, AI insight
 
-Status: B8 done, released as v0.1.1 (14 Dec 2026). Next: B9. Open questions at the end. Source: artifact "แผน Phase 2 Indicator และ AI Insight" (slug d906b3d1-d2cd-47bc-8f7a-3db88f20b733). Phase 1: `docs/PLAN.md`.
+Status: B8 done, released as v0.1.1 (14 Dec 2026). B9 done (14 Dec 2026, no release needed). Next: B10. Open questions at the end. Source: artifact "แผน Phase 2 Indicator และ AI Insight" (slug d906b3d1-d2cd-47bc-8f7a-3db88f20b733). Phase 1: `docs/PLAN.md`.
 Sizes: S = 0.5–1 day, M = 2–3 days, L = 4–5 days.
 
 ## Order
@@ -67,13 +67,13 @@ Checked on production 14 Dec 2026: SNDK 6M went from −95.64% to −65.19%; its
 
 Known limit: on the day of a split, 1M–YTD stay wrong until the next 05:30 run (1D is right).
 
-## B9 Job alert email · `in progress`
+## B9 Job alert email · `done`
 
-Plan: OpenSpec change `job-alert-email`, waiting for review.
+Sends to email and Slack. Setup and what to do: README "Deploy".
 
-- [ ] B9.1 One Cloud Monitoring log alert on `stocksense-daily`: `jsonPayload.level` is `WARN` or `ERROR`, the execution failed, or the scheduler could not start it. One filter covers "no daily bars", "AI failed" and later jobs
-- [ ] B9.2 Setup commands in README next to the Scheduler ones; the email address stays out of the repo
-- [ ] Done when: a job made to fail on purpose sends an email within 10 minutes
+- [x] B9.1 One Cloud Monitoring log alert on `stocksense-daily`: `jsonPayload.level` is `WARN` or `ERROR`, the execution failed, or the scheduler could not start it. One filter covers "no daily bars", "AI failed" and later jobs
+- [x] B9.2 Setup commands in README next to the Scheduler ones; the email address stays out of the repo
+- [x] Done when: a job made to fail on purpose sends an email within 10 minutes. 14 Dec 2026: email in the inbox 41 s after the first error; the normal run after it logged nothing that matches. Not triggered for real: a warning only, a refused scheduler start
 
 ## B10 Indicator engine · `todo`
 

@@ -119,7 +119,7 @@ It needs a clean git tree and `GCP_PROJECT` in `.env`. It stops at the first fai
 
 - A rollback does not undo migrations, so each migration must also work with the previous version. After a rollback, traffic stays on that revision until `gcloud run services update-traffic stocksense-api --to-latest`.
 - Change a secret: `printf %s "$value" | gcloud secrets versions add <NAME> --data-file=-`, then `make deploy`. Destroy the old version (`gcloud secrets versions destroy`); six active versions are free.
-- An email "StockSense daily job needs attention" means the 05:30 job failed, logged a warning or an error, or could not be started (at most one email an hour). Look at its results first: the job retries once, so it may have succeeded already. If not, read the errors, fix the cause and run it again; running it twice is safe. No email comes when the scheduler is paused.
+- An email or Slack message "StockSense daily job needs attention" means the 05:30 job failed, logged a warning or an error, or could not be started (at most one message an hour). Look at its results first: the job retries once, so it may have succeeded already. If not, read the errors, fix the cause and run it again; running it twice is safe. No message comes when the scheduler is paused.
 - Check from outside with `GET /api/v1/ping` and the key. Cloud Run blocks `/healthz` from outside.
 - Keep database apps off production when not in use: one left open sends `SELECT 1` every 30 s and Neon never sleeps, and the free plan covers about 400 hours a month.
 - Production and local development use the same Alpaca and Finnhub keys, so they share the rate limits.
@@ -155,7 +155,7 @@ gcloud scheduler jobs create http stocksense-daily --schedule='30 5 * * *' --tim
   --http-method=POST --uri=https://run.googleapis.com/v2/projects/$P/locations/$R/jobs/stocksense-daily:run --oauth-service-account-email=$SA
 ```
 
-Email when that job has a problem: in the Google Cloud console open Monitoring → Alerting → Edit notification channels → Email → Add new and enter your address, then:
+Email when that job has a problem: in the Google Cloud console open Monitoring → Alerting → Edit notification channels → Email → Add new and enter your address (Slack works the same way), then:
 
 ```sh
 cat > /tmp/alert.json <<'EOF'
@@ -170,10 +170,10 @@ cat > /tmp/alert.json <<'EOF'
   "alertStrategy": {"notificationRateLimit": {"period": "3600s"}, "autoClose": "1800s"}
 }
 EOF
-# the only channel of the project; prints its ID, not the address
-CHANNEL=$(curl -s -H "Authorization: Bearer $(gcloud auth print-access-token)" \
-  https://monitoring.googleapis.com/v3/projects/$P/notificationChannels | grep -o 'projects/[^"]*/notificationChannels/[0-9]*' | head -1); echo $CHANNEL
-gcloud monitoring policies create --policy-from-file=/tmp/alert.json --notification-channels=$CHANNEL --project=$P
+# every channel of the project; prints the IDs, not the addresses
+CHANNELS=$(curl -s -H "Authorization: Bearer $(gcloud auth print-access-token)" \
+  https://monitoring.googleapis.com/v3/projects/$P/notificationChannels | grep -o 'projects/[^"]*/notificationChannels/[0-9]*' | paste -sd, -); echo $CHANNELS
+gcloud monitoring policies create --policy-from-file=/tmp/alert.json --notification-channels=$CHANNELS --project=$P
 ```
 
 </details>
