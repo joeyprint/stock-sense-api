@@ -33,7 +33,7 @@ func loadReference(t *testing.T) ([]Bar, map[string]map[string][]*float64) {
 // TestListMatchesReference compares every indicator with the other libraries. The ones in startsDifferently
 // begin their averages on another bar than those libraries do, so only the last 100 bars are compared.
 func TestListMatchesReference(t *testing.T) {
-	startsDifferently := map[string]bool{"macd": true}
+	startsDifferently := map[string]bool{"macd": true, "adx14": true, "atr14": true, "supertrend": true}
 	bars, expected := loadReference(t)
 	for _, indicator := range List {
 		t.Run(indicator.ID, func(t *testing.T) {
@@ -154,5 +154,48 @@ func TestMACDFirstValues(t *testing.T) {
 			t.Fatalf("%s: values %d and %d = %v, %v, want the first value at %d", lines[index].Name,
 				firstValue-1, firstValue, values[firstValue-1], values[firstValue], firstValue)
 		}
+	}
+}
+
+func TestTrendWhenPriceNeverMoves(t *testing.T) {
+	bars := barsAt(steps(100, 0, 60)...)
+	if got := lastValue(adx(bars)[0]); got != 0 {
+		t.Fatalf("adx = %v, want 0", got)
+	}
+	if got := lastValue(atr14(bars)[0]); got != 0 {
+		t.Fatalf("atr = %v, want 0", got)
+	}
+}
+
+func TestATRCountsGaps(t *testing.T) {
+	// Every day is 1 point tall and closes 10 above the day before, so the full move is 10.
+	bars := barsAt(steps(100, 10, 60)...)
+	for index := range bars {
+		bars[index].Low--
+	}
+	if got := lastValue(atr14(bars)[0]); math.Abs(got-10) > 0.2 {
+		t.Fatalf("atr = %v, want about 10 (1 would mean gaps are ignored)", got)
+	}
+}
+
+func TestSupertrendTurns(t *testing.T) {
+	prices := append(steps(100, 1, 40), steps(138, -4, 20)...) // rises to 139, then falls 4 a day
+	lines := supertrend(barsAt(prices...))
+	up, down := lines[0].Values, lines[1].Values
+	turns := 0
+	for index := range prices {
+		hasUp, hasDown := !math.IsNaN(up[index]), !math.IsNaN(down[index])
+		if hasUp && hasDown || (hasUp || hasDown) != (index >= 9) {
+			t.Fatalf("bar %d: up %v, down %v, want exactly one from the 10th bar on", index, up[index], down[index])
+		}
+		if index > 10 && hasUp != !math.IsNaN(up[index-1]) {
+			turns++
+		}
+		if hasUp && up[index] > prices[index] || hasDown && down[index] < prices[index] {
+			t.Fatalf("bar %d: the line is on the wrong side of the price %v", index, prices[index])
+		}
+	}
+	if math.IsNaN(up[39]) || math.IsNaN(down[59]) || turns != 2 {
+		t.Fatalf("up at the top %v, down at the end %v, %d turns, want up, down and 2 turns", up[39], down[59], turns)
 	}
 }
