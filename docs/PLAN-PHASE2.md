@@ -75,7 +75,9 @@ Sends to email and Slack. Setup and what to do: README "Deploy".
 - [x] B9.2 Setup commands in README next to the Scheduler ones; the email address stays out of the repo
 - [x] Done when: a job made to fail on purpose sends an email within 10 minutes. 14 Dec 2026: email in the inbox 41 s after the first error; the normal run after it logged nothing that matches. Not triggered for real: a warning only, a refused scheduler start
 
-## B10 Indicator engine · `todo`
+## B10 Indicator engine · `in progress`
+
+Plan: OpenSpec change `indicator-engine`, waiting for review. Built in 5 PRs; the order there replaces the order below.
 
 `internal/indicator`: bars in, lines out; not enough data yet = null.
 
@@ -85,7 +87,7 @@ Sends to email and Slack. Setup and what to do: README "Deploy".
 - [ ] B10.4 Volatility and volume: Bollinger (20, 2), ATR 14, 20-day average volume, session VWAP
 - [ ] B10.5 Daily → weekly bars (week of New York trading dates; holidays, year end)
 - [ ] B10.6 Catalog: id, placement, levels, compute function
-- [ ] B10.7 Tests: golden file per indicator from an independent library (TA-Lib) on saved NVDA bars, plus short history, flat prices, zero volume
+- [ ] B10.7 Tests: golden file per indicator from independent libraries (TA-Lib; pandas-ta-classic for Supertrend) on made-up bars, because the repo is public and Alpaca prices are not ours to republish; plus short history, flat prices, zero volume
 - [ ] Done when: NVDA RSI 14, EMA 50, EMA 200 and MACD for one finished day match TradingView to 2 decimals (Joey reads TradingView)
 
 ## B11 Indicators API · `todo`
