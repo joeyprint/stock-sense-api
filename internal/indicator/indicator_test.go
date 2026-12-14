@@ -219,3 +219,31 @@ func TestVWAP(t *testing.T) {
 		t.Fatalf("vwap = %v, want [no value, 10, 12.5, 12.5]", values)
 	}
 }
+
+// TestListIsSafe checks what every caller relies on, for any indicator added later too.
+func TestListIsSafe(t *testing.T) {
+	referenceBars, _ := loadReference(t)
+	inputs := map[string][]Bar{
+		"no bars": nil, "1 bar": referenceBars[:1], "60 bars": referenceBars[:60], "500 bars": referenceBars,
+		"price never moves": barsAt(steps(100, 0, 300)...), "price and volume are 0": make([]Bar, 300),
+	}
+	ids := map[string]bool{}
+	for _, indicator := range List {
+		if ids[indicator.ID] {
+			t.Errorf("id %q is in List twice", indicator.ID)
+		}
+		ids[indicator.ID] = true
+		for inputName, bars := range inputs {
+			for _, line := range indicator.Compute(bars) {
+				if len(line.Values) != len(bars) {
+					t.Errorf("%s, %s: line %q has %d values for %d bars", indicator.ID, inputName, line.Name, len(line.Values), len(bars))
+				}
+				for index, value := range line.Values {
+					if math.IsInf(value, 0) {
+						t.Errorf("%s, %s: line %q bar %d is infinite", indicator.ID, inputName, line.Name, index)
+					}
+				}
+			}
+		}
+	}
+}
