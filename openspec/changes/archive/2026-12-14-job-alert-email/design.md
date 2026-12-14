@@ -10,7 +10,7 @@ The worker writes JSON logs with `level`; Cloud Run does not turn that into its 
 - One rule that also covers jobs added later to `worker daily`.
 
 **Non-Goals:**
-- Alerts for API errors, uptime checks, Slack or LINE, notifications inside the app.
+- Alerts for API errors, uptime checks, notifications inside the app.
 
 ## Decisions
 
@@ -29,6 +29,8 @@ OR (resource.type="cloud_scheduler_job" AND resource.labels.job_id="stocksense-d
 **Email even when the retry succeeds.** The first attempt's error matches before the retry ends. Waiting for the final result would hide an unstable provider, and the README says how to check the retry.
 
 **One email an hour, incident closed after 30 minutes.** A failed run writes several matching lines; one email is enough. Closing early lets the next morning's failure open a new incident.
+
+**Email, plus Slack.** Joey added a Slack channel next to the email one. The policy sends to every channel of the project. Google says Slack should always have email as a second channel, because it can fail separately.
 
 **Joey enters the email address.** The channel is created by hand in the Google Cloud console, so the address is never in the repo, a command or this chat. This also avoids the `gcloud beta` component, which is not installed.
 

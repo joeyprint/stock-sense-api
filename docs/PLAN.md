@@ -110,7 +110,7 @@ Plan: OpenSpec change `watchlist-quotes` (approved 11 Dec 2026). Pagination like
 - [x] Choose host for the Go service and Postgres: Google Cloud Run + Neon Postgres 18, both in Singapore (13 Dec 2026)
 - [x] Deploy to production with `make deploy` (one environment; local `make dev` stays dev). Live 13 Dec 2026 as v0.1.0: `/api/v1/ping` answers 200 with the key and 401 without it, search "nv" returns NVDA first. From Bangkok: search about 0.2 s, first request after 22 idle minutes 0.85 s with Neon awake, and 1.7–2.4 s in real use when both the API and Neon had to start (14 Dec). `/healthz` is blocked by Cloud Run from outside (404)
 - [x] Schedule `worker daily` at 05:30 Bangkok (moved from B1/B2/B4/B6): Cloud Scheduler starts the Cloud Run job; one manual trigger through the scheduler succeeded 13 Dec 2026
-- [ ] Optional: alert when the job logs that watchlist stocks still have no daily bars
+- [x] Alert when the job logs that watchlist stocks still have no daily bars: done as B9 (Phase 2), 14 Dec 2026
 - [ ] Done when: the phone reaches the API over HTTPS and the jobs run every morning without help
 
 ## Live checks to run later
