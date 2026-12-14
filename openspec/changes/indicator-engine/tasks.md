@@ -4,8 +4,8 @@ No route changes, so there is no request/response to confirm and no `openapi.yam
 
 ## 1. Base and EMA (PR)
 
-- [ ] 1.1 `Bar`, `Line`, the list of indicators, simple average, EMA and Wilder average; EMA 20/50/200 as the first rows. Verify: hand-computed small cases, first value on bar 20/50/200, no bars
-- [ ] 1.2 `testdata/reference.json` with 500 made-up bars and the expected values of every indicator, plus the script that made it. Verify: EMA matches on every bar
+- [x] 1.1 `Bar`, `Line`, the list of indicators, simple average, EMA and Wilder average; EMA 20/50/200 as the first rows. Verify: hand-computed small cases, first value on bar 20/50/200, no bars
+- [x] 1.2 `testdata/reference.json` with 500 made-up bars and the expected values of every indicator, plus the script that made it. Verify: EMA matches on every bar
 
 ## 2. Momentum (PR)
 
