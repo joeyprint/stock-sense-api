@@ -10,13 +10,13 @@ No route changes, so there is no request/response to confirm and no Bruno update
 
 ## 2. Job fetches the full history (commit 2)
 
-- [ ] 2.1 The upsert skips unchanged rows and returns the changed count. Verify: a DB test saves the same bars twice and gets 0 the second time
-- [ ] 2.2 `update-daily-bars` fetches 5 years for stored and unfilled watchlist symbols in one list of batches; remove the query it no longer needs; log `barsChanged`. Verify: tests for a split rewriting old bars, a 2-year history growing, a second run changing nothing, the unfilled warning, and a provider error stopping the run
+- [x] 2.1 The upsert skips unchanged rows and returns the changed count. Verify: a DB test saves the same bars twice and gets 0 the second time
+- [x] 2.2 `update-daily-bars` fetches 5 years for stored and unfilled watchlist symbols in one list of batches; remove the query it no longer needs; log `barsChanged`. Verify: tests for a split rewriting old bars, a 2-year history growing, a second run changing nothing, the unfilled warning, and a provider error stopping the run
 
 ## 3. Check locally
 
-- [ ] 3.1 Save details, six candle ranges and watchlist for AAPL and SNDK before and after, running the job on the local database. Verify: for AAPL no finished day differs; SNDK, NFLX, TQQQ and NVDL have no split jump; a second run reports 0 changed rows for finished days; first view of a new stock is not slower than 1 s more than before
-- [ ] 3.2 `make lint test-all` and `make generate-check` pass
+- [x] 3.1 Save details, six candle ranges and watchlist for AAPL and SNDK before and after, running the job on the local database. Verify: for AAPL no finished day differs; SNDK, NFLX, TQQQ and NVDL have no split jump; a second run reports 0 changed rows for finished days; first view of a new stock is not slower than 1 s more than before
+- [x] 3.2 `make lint test-all` and `make generate-check` pass
 
 ## 4. Release (ask the user before starting)
 

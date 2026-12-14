@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"reflect"
-	"slices"
 	"testing"
 	"time"
 
@@ -42,19 +41,20 @@ func storedVolumes(t *testing.T, db *pgxpool.Pool) map[string]int64 {
 func TestUpdateDailyBars(t *testing.T) {
 	ctx := context.Background()
 	db := storetest.Pool(t)
+	// SPY's stored history starts later than Alpaca's, as after the move from 2 to 5 years.
 	if _, err := db.Exec(ctx, `INSERT INTO symbols (symbol, name, exchange) VALUES
 		('AAPL', 'Apple', 'NASDAQ'), ('NVDA', 'NVIDIA', 'NASDAQ'), ('SPY', 'SPDR', 'ARCA'), ('TQQQ', 'ProShares', 'NASDAQ');
 		INSERT INTO daily_bars (symbol, date, open, high, low, close, volume) VALUES
-		('SPY', '2026-12-03', 1, 1, 1, 1, 1), ('SPY', '2026-12-04', 1, 1, 1, 1, 1),
-		('AAPL', '2026-12-08', 1, 1, 1, 1, 1), ('NVDA', '2026-12-08', 1, 1, 1, 1, 100)`); err != nil {
+		('AAPL', '2026-12-08', 1, 1, 1, 1, 1), ('NVDA', '2026-12-08', 1, 1, 1, 1, 100),
+		('SPY', '2026-12-07', 2, 2, 2, 2, 60), ('SPY', '2026-12-08', 2, 2, 2, 2, 70)`); err != nil {
 		t.Fatal(err)
 	}
 	defer func(size int) { dailyBarBatchSize = size }(dailyBarBatchSize)
 	dailyBarBatchSize = 2
 	now := time.Date(2026, 12, 9, 22, 30, 0, 0, time.UTC) // Bangkok 05:30, after the close
 	source := &fakeBarSource{barsBySymbol: map[string][]provider.Bar{
-		"SPY":  {bar("2026-12-04", 2, 50), bar("2026-12-07", 2, 60), bar("2026-12-08", 2, 70), bar("2026-12-09", 2, 80)},
 		"NVDA": {bar("2026-12-08", 130, 500), bar("2026-12-09", 128, 400)},
+		"SPY":  {bar("2021-12-10", 2, 50), bar("2026-12-07", 2, 60), bar("2026-12-08", 2, 70), bar("2026-12-09", 2, 80)},
 	}}
 
 	result, err := UpdateDailyBars(ctx, db, source, now)
@@ -62,34 +62,54 @@ func TestUpdateDailyBars(t *testing.T) {
 		t.Fatal(err)
 	}
 	// TQQQ has no stored bars, so it is never asked for; AAPL is asked but Alpaca returns nothing.
-	if !slices.Equal(source.batches[0], []string{"SPY", "AAPL"}) || !slices.Equal(source.batches[1], []string{"NVDA"}) {
-		t.Fatalf("batches %v, want [SPY AAPL] then [NVDA]", source.batches)
+	if !reflect.DeepEqual(source.batches, [][]string{{"AAPL", "NVDA"}, {"SPY"}}) {
+		t.Fatalf("batches %v, want [AAPL NVDA] then [SPY]", source.batches)
 	}
-	if !source.starts[0].Equal(time.Date(2026, 12, 4, 0, 0, 0, 0, time.UTC)) || !source.starts[1].Equal(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC)) ||
-		!source.ends[0].Equal(now.Add(-15*time.Minute)) {
-		t.Fatalf("starts %v ends %v", source.starts, source.ends)
+	for index := range source.starts {
+		if !source.starts[index].Equal(now.AddDate(-5, 0, 0)) || !source.ends[index].Equal(now.Add(-15*time.Minute)) {
+			t.Fatalf("batch %d asked %v .. %v, want 5 years back to 15 minutes ago", index, source.starts[index], source.ends[index])
+		}
 	}
-	if !reflect.DeepEqual(result, DailyBarsResult{Symbols: 3, Requests: 2, BarsSaved: 6, WithoutBars: 1}) {
+	// Changed: both NVDA days, SPY's oldest and newest; SPY's two stored days are the same.
+	if !reflect.DeepEqual(result, DailyBarsResult{Symbols: 3, Batches: 2, BarsChanged: 4, WithoutBars: 1}) {
 		t.Fatalf("result %+v", result)
 	}
 	volumes := storedVolumes(t, db)
-	if volumes["NVDA 2026-12-08"] != 500 || volumes["NVDA 2026-12-09"] != 400 || volumes["SPY 2026-12-04"] != 50 || volumes["SPY 2026-12-09"] != 80 || len(volumes) != 8 {
-		t.Fatalf("stored %v: want the newest day rewritten and new days added, 8 rows", volumes)
+	if volumes["NVDA 2026-12-08"] != 500 || volumes["NVDA 2026-12-09"] != 400 || volumes["SPY 2021-12-10"] != 50 || volumes["SPY 2026-12-09"] != 80 || len(volumes) != 7 {
+		t.Fatalf("stored %v: want the stored day rewritten, older and newer days added, 7 rows", volumes)
 	}
 
-	t.Run("second run adds nothing", func(t *testing.T) {
-		if _, err := UpdateDailyBars(ctx, db, source, now); err != nil {
+	t.Run("second run changes nothing", func(t *testing.T) {
+		result, err := UpdateDailyBars(ctx, db, source, now)
+		if err != nil {
 			t.Fatal(err)
 		}
-		if got := len(storedVolumes(t, db)); got != 8 {
-			t.Fatalf("%d rows, want 8", got)
+		if result.BarsChanged != 0 || len(storedVolumes(t, db)) != 7 {
+			t.Fatalf("result %+v, %d rows, want 0 changed and 7 rows", result, len(storedVolumes(t, db)))
+		}
+	})
+
+	t.Run("a split restates the older days", func(t *testing.T) {
+		split := &fakeBarSource{barsBySymbol: map[string][]provider.Bar{
+			"NVDA": {bar("2026-12-08", 13, 5000), bar("2026-12-09", 12.8, 4000), bar("2026-12-10", 12.9, 4100)}, // 10 for 1
+		}}
+		result, err := UpdateDailyBars(ctx, db, split, now.AddDate(0, 0, 1))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var close float64
+		if err := db.QueryRow(ctx, `SELECT close::float8 FROM daily_bars WHERE symbol = 'NVDA' AND date = '2026-12-08'`).Scan(&close); err != nil {
+			t.Fatal(err)
+		}
+		if close != 13 || storedVolumes(t, db)["NVDA 2026-12-08"] != 5000 || result.BarsChanged != 3 {
+			t.Fatalf("close %v, result %+v, want 13 and 3 changed", close, result)
 		}
 	})
 
 	t.Run("provider error stops the run", func(t *testing.T) {
 		failing := &fakeBarSource{err: errors.New("alpaca bars: status 429")}
 		result, err := UpdateDailyBars(ctx, db, failing, now)
-		if err == nil || result.Requests != 1 || len(storedVolumes(t, db)) != 8 {
+		if err == nil || result.Batches != 1 || len(storedVolumes(t, db)) != 8 {
 			t.Fatalf("err %v, result %+v", err, result)
 		}
 	})
@@ -117,13 +137,10 @@ func TestUpdateDailyBarsBackfillsWatchlist(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(source.batches[0], []string{"AMD", "NEWCO"}) || !slices.Equal(source.batches[1], []string{"NVDA"}) {
-		t.Fatalf("batches %v, want watchlist backfill [AMD NEWCO] then [NVDA]", source.batches)
+	if !reflect.DeepEqual(source.batches, [][]string{{"AMD", "NEWCO", "NVDA"}}) {
+		t.Fatalf("batches %v, want the unfilled watchlist stocks together with NVDA", source.batches)
 	}
-	if !source.starts[0].Equal(time.Date(2024, 12, 9, 0, 0, 0, 0, time.UTC)) || !source.starts[1].Equal(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC)) {
-		t.Fatalf("starts %v, want 2 years back for the backfill and the newest day for NVDA", source.starts)
-	}
-	if !reflect.DeepEqual(result, DailyBarsResult{Symbols: 3, Requests: 2, BarsSaved: 3, WithoutBars: 1, Unfilled: []string{"NEWCO"}}) {
+	if !reflect.DeepEqual(result, DailyBarsResult{Symbols: 3, Batches: 1, BarsChanged: 3, WithoutBars: 1, Unfilled: []string{"NEWCO"}}) {
 		t.Fatalf("result %+v", result)
 	}
 	volumes := storedVolumes(t, db)

@@ -139,7 +139,7 @@ func (service *Service) refreshDailyBarsOf(ctx context.Context, symbols []string
 		return cmp.Or(providerErr, fetchErr), nil
 	}
 	for _, symbol := range stale {
-		if err := SaveDailyBars(ctx, service.db, symbol, barsBySymbol[symbol]); err != nil {
+		if _, err := SaveDailyBars(ctx, service.db, symbol, barsBySymbol[symbol]); err != nil {
 			return nil, err
 		}
 		service.barsRefreshed.put(symbol, struct{}{}, now)

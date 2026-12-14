@@ -110,7 +110,7 @@ func updateDollarVolume(ctx context.Context, cfg config.Config, db *store.Store,
 	return nil
 }
 
-// updateDailyBars tops up daily bars for symbols already stored (viewed so far); run after the US close.
+// updateDailyBars refreshes the daily history of stored and watchlist symbols; run after the US close.
 func updateDailyBars(ctx context.Context, cfg config.Config, db *store.Store, log *slog.Logger) error {
 	if cfg.AlpacaKeyID == "" || cfg.AlpacaSecretKey == "" {
 		return errors.New("ALPACA_KEY_ID and ALPACA_SECRET_KEY are required")
@@ -120,7 +120,7 @@ func updateDailyBars(ctx context.Context, cfg config.Config, db *store.Store, lo
 	if err != nil {
 		return err
 	}
-	log.Info("update-daily-bars done", "symbols", result.Symbols, "requests", result.Requests, "barsSaved", result.BarsSaved, "withoutBars", result.WithoutBars)
+	log.Info("update-daily-bars done", "symbols", result.Symbols, "batches", result.Batches, "barsChanged", result.BarsChanged, "withoutBars", result.WithoutBars)
 	if len(result.Unfilled) > 0 {
 		log.Warn("watchlist stocks still have no daily bars; the next run asks again", "symbols", result.Unfilled)
 	}
