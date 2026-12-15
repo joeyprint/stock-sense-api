@@ -1,6 +1,6 @@
 # Phase 2 backend plan: indicators, signals, AI insight
 
-Status: B8 done, released as v0.1.1 (14 Dec 2026). B9 done (14 Dec 2026, no release needed). B10 done (15 Dec 2026, no release needed: nothing calls it yet). Next: B11. Open questions at the end. Source: artifact "แผน Phase 2 Indicator และ AI Insight" (slug d906b3d1-d2cd-47bc-8f7a-3db88f20b733). Phase 1: `docs/PLAN.md`.
+Status: B8 done, released as v0.1.1 (14 Dec 2026). B9 done (14 Dec 2026, no release needed). B10 done (15 Dec 2026). B11 done (15 Dec 2026, not released yet). Next: B12. Open questions at the end. Source: artifact "แผน Phase 2 Indicator และ AI Insight" (slug d906b3d1-d2cd-47bc-8f7a-3db88f20b733). Phase 1: `docs/PLAN.md`.
 Sizes: S = 0.5–1 day, M = 2–3 days, L = 4–5 days.
 
 ## Order
@@ -14,7 +14,7 @@ Sizes: S = 0.5–1 day, M = 2–3 days, L = 4–5 days.
 | 5 | B12 Signals | M | B10 | 2 extended | FE F8 can start |
 | 6 | B13 AI insight | M | B12 | 1 new, 1 extended | FE F10 can start |
 
-Each step is released alone (`make deploy`) and the app works after each one.
+Each step merges to `develop` when done and the app works after each one. Phase 2 is released once, as v0.2.0, after B13 (Joey, 15 Dec 2026); production stays on v0.1.1 until then.
 
 ## How each step runs (same as Phase 1)
 
@@ -90,14 +90,15 @@ Spec: `openspec/specs/indicators/spec.md`. Built in 5 PRs (#9–#13); the order 
 - [x] B10.7 Tests: golden file per indicator from independent libraries (TA-Lib; pandas-ta-classic for Supertrend) on made-up bars, because the repo is public and Alpaca prices are not ours to republish; plus short history, flat prices, zero volume
 - [x] Done when: NVDA RSI 14, EMA 50, EMA 200 and MACD for one finished day match TradingView to 2 decimals. Passed 11 Dec 2026 for NVDA and AAPL, daily and weekly; Supertrend matched pandas-ta-classic on the same prices (TradingView gives no number for it)
 
-## B11 Indicators API · `todo`
+## B11 Indicators API · `done`
 
 - [x] B11.1 **API gate**: contract below, agreed with Joey 15 Dec 2026. Plan: OpenSpec change `indicators-api`
 - [ ] B11.2 ~~Move the "which bars belong to this range" part of `dailyCandles` into a shared function~~ Replaced (design): indicators call `Candles` for the range and pick values at its times, so times match without touching the candles code
-- [ ] B11.3 Service `stocks.Indicators` (daily ranges), then 1D VWAP from the cached 5-minute bars
-- [ ] B11.4 Handler + validation + tests (400, 404, 503, short history)
-- [ ] B11.5 `openapi.yaml`, Bruno `stocks/getIndicators.yml` and an invalid case
-- [ ] Done when: 4 indicators on 1Y in under 300 ms on the server; every `time` equals the candles `time`. Add a cache only if this fails
+- [x] B11.3 Service `stocks.Indicators` (daily ranges), then 1D VWAP from the cached 5-minute bars
+- [x] B11.4 Handler + validation + tests (400, 404, 503, short history)
+- [x] B11.5 `openapi.yaml`, Bruno `stocks/getIndicators.yml` and an invalid case
+- [x] Done when: 4 indicators on 1Y in under 300 ms on the server; every `time` equals the candles `time`. Add a cache only if this fails. Result (local, real data, PR #17 + #18): 8–18 ms once the bars are fresh; times equal candles on all 5 ranges; 11 Dec values equal B10 and TradingView. No cache needed
+- [ ] Before v0.2.0: check that VWAP's 04:00 start matches TradingView's VWAP on a 5-minute NVDA chart with extended hours
 
 ```
 GET /api/v1/stocks/NVDA/indicators?range=1Y&indicators=ema20,rsi14,macd
