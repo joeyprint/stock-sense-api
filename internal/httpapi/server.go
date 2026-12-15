@@ -45,6 +45,7 @@ func (server *Server) Handler() http.Handler {
 	api.HandleFunc("GET /api/v1/stocks/search", server.searchSymbols)
 	api.HandleFunc("GET /api/v1/stocks/{symbol}", server.stockDetails)
 	api.HandleFunc("GET /api/v1/stocks/{symbol}/candles", server.stockCandles)
+	api.HandleFunc("GET /api/v1/stocks/{symbol}/indicators", server.stockIndicators)
 	api.HandleFunc("GET /api/v1/watchlist", server.listWatchlist)
 	api.HandleFunc("POST /api/v1/watchlist", server.addToWatchlist)
 	api.HandleFunc("DELETE /api/v1/watchlist/{symbol}", server.removeFromWatchlist)

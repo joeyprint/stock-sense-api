@@ -259,6 +259,100 @@ paths:
               schema: { $ref: "#/components/schemas/Error" }
               example:
                 error: { code: SERVICE_UNAVAILABLE, message: price data is unavailable right now; try again in a minute, requestId: 3f0c9a52-6b1d-4c8e-9a41-2f8e5c7d1b90, timestamp: "2026-12-10T06:00:00Z" }
+  /api/v1/stocks/{symbol}/indicators:
+    get:
+      tags: [stocks]
+      summary: Indicator lines for one chart range
+      description: |
+        Every line has exactly one point for each bar of `GET /api/v1/stocks/{symbol}/candles` with the same range, at the same `time`,
+        so it can be drawn on top of the candles. The latest value is the last point. `source` and the Alpaca fallback are those of the candles route.
+        Daily ranges are computed from all stored daily bars (up to 5 years), so a short range still shows long averages; `value` is null
+        while the history is too short (a young listing). `1D` has only `vwap`, from that day's 5-minute bars starting at 04:00 New York.
+        Formulas and defaults are TradingView's.
+      parameters:
+        - name: symbol
+          in: path
+          required: true
+          description: Ticker, any case; 1-10 characters of A-Z or `.`
+          schema: { type: string, pattern: "^[A-Za-z.]{1,10}$", example: NVDA }
+        - name: range
+          in: query
+          required: true
+          description: Chart range, exact case. `1H` has no indicators
+          schema: { type: string, enum: [1D, 1M, 6M, 1Y, YTD], example: 1Y }
+        - name: indicators
+          in: query
+          required: true
+          description: |
+            Comma-separated indicator ids, each once, answered in this order.
+            `1M`, `6M`, `1Y`, `YTD`: `ema20`, `ema50`, `ema200`, `supertrend` (10, 3), `bb20` (20, 2) drawn on the price;
+            `rsi14`, `macd` (12, 26, 9), `adx14`, `atr14`, `volumeAvg20` in a panel below. `1D`: `vwap` only.
+          schema: { type: string, example: "ema20,rsi14,macd" }
+      responses:
+        "200":
+          description: The requested indicators
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/RequestId" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/IndicatorsEnvelope" }
+              example:
+                data:
+                  symbol: NVDA
+                  range: 1Y
+                  intervalMinutes: 1440
+                  indicators:
+                    - id: ema20
+                      placement: overlay
+                      levels: []
+                      zone: null
+                      lines:
+                        - name: ema
+                          points: [{ time: 1796860800, value: 148.02 }, { time: 1796947200, value: 148.17 }]
+                    - id: rsi14
+                      placement: panel
+                      levels: [30, 70]
+                      zone: NEUTRAL
+                      lines:
+                        - name: rsi
+                          points: [{ time: 1796860800, value: 31.9 }, { time: 1796947200, value: 32.6 }]
+                  source: { provider: alpaca, asOfTime: "2026-12-11T00:00:00Z", delayed: false }
+        "400":
+          description: Missing or unknown range, missing indicators, an unknown or repeated id, an id the range does not offer, or a malformed symbol; every bad field is listed and the message names what is available
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/RequestId" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              example:
+                error:
+                  code: INVALID_PARAMETER
+                  message: "vwap is not available on range 1Y (1D: vwap; 1M, 6M, 1Y, YTD: ema20, ema50, ema200, supertrend, bb20, rsi14, macd, adx14, atr14, volumeAvg20)"
+                  details: [{ field: indicators, reason: OUT_OF_RANGE }]
+                  requestId: 3f0c9a52-6b1d-4c8e-9a41-2f8e5c7d1b90
+                  timestamp: "2026-12-15T06:00:00Z"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: No active symbol with that ticker
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/RequestId" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              example:
+                error: { code: RESOURCE_NOT_FOUND, message: no active symbol ZZZZ, requestId: 3f0c9a52-6b1d-4c8e-9a41-2f8e5c7d1b90, timestamp: "2026-12-15T06:00:00Z" }
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          description: Alpaca failed for `1D` and no earlier result is cached
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/RequestId" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              example:
+                error: { code: SERVICE_UNAVAILABLE, message: price data is unavailable right now; try again in a minute, requestId: 3f0c9a52-6b1d-4c8e-9a41-2f8e5c7d1b90, timestamp: "2026-12-15T06:00:00Z" }
   /api/v1/watchlist:
     get:
       tags: [watchlist]
@@ -616,6 +710,49 @@ components:
                   low: { type: number }
                   close: { type: number }
                   volume: { type: integer, format: int64 }
+            source: { $ref: "#/components/schemas/Source" }
+    IndicatorsEnvelope:
+      type: object
+      properties:
+        data:
+          type: object
+          required: [symbol, range, intervalMinutes, indicators, source]
+          properties:
+            symbol: { type: string, example: NVDA }
+            range: { type: string, enum: [1D, 1M, 6M, 1Y, YTD] }
+            intervalMinutes: { type: integer, enum: [5, 1440], description: "Minutes per bar: 5 for 1D, 1440 for one trading day (1M-YTD)" }
+            indicators:
+              type: array
+              description: In the order asked
+              items:
+                type: object
+                required: [id, placement, levels, zone, lines]
+                properties:
+                  id: { type: string, example: rsi14 }
+                  placement: { type: string, enum: [overlay, panel], description: "overlay: drawn on the price; panel: drawn in its own panel below" }
+                  levels: { type: array, items: { type: number }, description: "Fixed horizontal lines of a panel: rsi14 30 and 70, macd 0, adx14 25; empty for the rest" }
+                  zone:
+                    type: string
+                    nullable: true
+                    enum: [OVERSOLD, NEUTRAL, OVERBOUGHT, WEAK, STRONG, null]
+                    description: "Where the latest value sits. rsi14: OVERSOLD below 30, OVERBOUGHT above 70, else NEUTRAL. adx14: WEAK below 25, else STRONG. Null for other indicators or when the latest value is null"
+                  lines:
+                    type: array
+                    description: "ema20/50/200: ema. supertrend: up, down (at each time at most one has a value). bb20: upper, middle, lower. vwap: vwap. rsi14: rsi. macd: macd, signal, histogram. adx14: adx. atr14: atr. volumeAvg20: average"
+                    items:
+                      type: object
+                      required: [name, points]
+                      properties:
+                        name: { type: string, example: rsi }
+                        points:
+                          type: array
+                          description: One per candle of the same range, same times, oldest first
+                          items:
+                            type: object
+                            required: [time, value]
+                            properties:
+                              time: { type: integer, format: int64, description: "UNIX seconds, equal to the candle's time" }
+                              value: { type: number, nullable: true, description: "Null while the history is too short" }
             source: { $ref: "#/components/schemas/Source" }
     WatchlistItem:
       type: object
