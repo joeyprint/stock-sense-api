@@ -247,3 +247,31 @@ func TestListIsSafe(t *testing.T) {
 		}
 	}
 }
+
+func TestZones(t *testing.T) {
+	rsi14, _ := Find("rsi14")
+	adx14, _ := Find("adx14")
+	ema20, _ := Find("ema20")
+	testCases := []struct {
+		indicator Indicator
+		last      float64
+		want      string
+	}{
+		{rsi14, 29.9, "OVERSOLD"}, {rsi14, 30, "NEUTRAL"}, {rsi14, 70, "NEUTRAL"}, {rsi14, 70.1, "OVERBOUGHT"},
+		{adx14, 24.9, "WEAK"}, {adx14, 25, "STRONG"},
+		{rsi14, math.NaN(), ""}, {ema20, 50, ""},
+	}
+	for _, testCase := range testCases {
+		if got := testCase.indicator.ZoneOf(testCase.last); got != testCase.want {
+			t.Errorf("%s at %v: zone %q, want %q", testCase.indicator.ID, testCase.last, got, testCase.want)
+		}
+	}
+	for _, indicator := range List {
+		if indicator.Session != (indicator.ID == "vwap") {
+			t.Errorf("%s: Session %v, want it only on vwap", indicator.ID, indicator.Session)
+		}
+	}
+	if _, found := Find("nope"); found {
+		t.Error("Find found an unknown id")
+	}
+}
