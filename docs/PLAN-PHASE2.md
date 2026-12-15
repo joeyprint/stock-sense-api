@@ -1,6 +1,6 @@
 # Phase 2 backend plan: indicators, signals, AI insight
 
-Status: B8 done, released as v0.1.1 (14 Dec 2026). B9 done (14 Dec 2026, no release needed). Next: B10. Open questions at the end. Source: artifact "แผน Phase 2 Indicator และ AI Insight" (slug d906b3d1-d2cd-47bc-8f7a-3db88f20b733). Phase 1: `docs/PLAN.md`.
+Status: B8 done, released as v0.1.1 (14 Dec 2026). B9 done (14 Dec 2026, no release needed). B10 done (15 Dec 2026, no release needed: nothing calls it yet). Next: B11. Open questions at the end. Source: artifact "แผน Phase 2 Indicator และ AI Insight" (slug d906b3d1-d2cd-47bc-8f7a-3db88f20b733). Phase 1: `docs/PLAN.md`.
 Sizes: S = 0.5–1 day, M = 2–3 days, L = 4–5 days.
 
 ## Order
@@ -75,9 +75,9 @@ Sends to email and Slack. Setup and what to do: README "Deploy".
 - [x] B9.2 Setup commands in README next to the Scheduler ones; the email address stays out of the repo
 - [x] Done when: a job made to fail on purpose sends an email within 10 minutes. 14 Dec 2026: email in the inbox 41 s after the first error; the normal run after it logged nothing that matches. Not triggered for real: a warning only, a refused scheduler start
 
-## B10 Indicator engine · `in progress`
+## B10 Indicator engine · `done`
 
-Plan: OpenSpec change `indicator-engine`. Built in 5 PRs (#9–#13), Supertrend checked against pandas-ta-classic on real prices; the order there replaces the order below.
+Spec: `openspec/specs/indicators/spec.md`. Built in 5 PRs (#9–#13); the order there replaced the order below. Plain-language guide to every formula: artifact "คู่มือ Indicator StockSense".
 
 `internal/indicator`: bars in, lines out; not enough data yet = null.
 
@@ -88,7 +88,7 @@ Plan: OpenSpec change `indicator-engine`. Built in 5 PRs (#9–#13), Supertrend 
 - [x] B10.5 Daily → weekly bars (week of New York trading dates; holidays, year end)
 - [x] B10.6 Catalog: id, placement, levels, compute function
 - [x] B10.7 Tests: golden file per indicator from independent libraries (TA-Lib; pandas-ta-classic for Supertrend) on made-up bars, because the repo is public and Alpaca prices are not ours to republish; plus short history, flat prices, zero volume
-- [ ] Done when: NVDA RSI 14, EMA 50, EMA 200 and MACD for one finished day match TradingView to 2 decimals (Joey reads TradingView)
+- [x] Done when: NVDA RSI 14, EMA 50, EMA 200 and MACD for one finished day match TradingView to 2 decimals. Passed 11 Dec 2026 for NVDA and AAPL, daily and weekly; Supertrend matched pandas-ta-classic on the same prices (TradingView gives no number for it)
 
 ## B11 Indicators API · `todo`
 
