@@ -27,5 +27,5 @@ No route changes, so there is no request/response to confirm and no `openapi.yam
 
 ## 5. Done when
 
-- [ ] 5.1 Done when (docs/PLAN.md B7): the phone reaches the API over HTTPS, the jobs run on two mornings in a row without help (live check 8), and `make lint test-all` passes
-- [ ] 5.2 Update `docs/PLAN.md` (B7, open decisions), CLAUDE.md (commands, status) and the plan artifact `PROG`. Verify: B7 shows `done` in both
+- [x] 5.1 Done when (docs/PLAN.md B7): the phone reaches the API over HTTPS, the jobs run on two mornings in a row without help (live check 8), and `make lint test-all` passes
+- [x] 5.2 Update `docs/PLAN.md` (B7, open decisions), CLAUDE.md (commands, status) and the plan artifact `PROG`. Verify: B7 shows `done` in both

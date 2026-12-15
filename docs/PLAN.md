@@ -4,9 +4,8 @@ Goal: get US stock data into our own system first; dashboard, signals and the in
 Order: Backend B0–B6, then Frontend F0–F4, then B7 (deploy to production), which closes Phase 1. F5 moved to Phase 2 as its first task; the app icon and manifest (PWA install) are in Phase 2 too. Agreed 11 Dec 2026. FE could start once B2 was done.
 Sizes: S = 0.5–1 day, M = 2–3 days, L = 4–5 days.
 
-### Where things stand (14 Dec 2026)
-Backend B0–B6 and frontend F0–F4 are done, and the API and the web app are in production (B7, API v0.1.0). Still open:
-- **B7**: the 05:30 job passing two mornings in a row: 14 Dec passed, 15 Dec next. The phone over HTTPS passed 13 Dec. Phase 1 closes when this passes.
+### Where things stand (15 Dec 2026)
+Phase 1 is closed: backend B0–B7 and frontend F0–F4 are done, and the API and the web app are in production (API v0.1.0, now v0.1.1). Work continues in Phase 2 (`docs/PLAN-PHASE2.md`). Live checks below still run when their window comes.
 
 Locally nothing runs the daily jobs, so run `go run ./cmd/worker daily` by hand before a work session (about 25 s).
 
@@ -106,12 +105,12 @@ Plan: OpenSpec change `watchlist-quotes` (approved 11 Dec 2026). Pagination like
 - [x] OpenAPI covers every route (checked 11 Dec 2026)
 - [x] Done when: 20-symbol watchlist loads in one call under 500 ms while Alpaca connections are open (criterion agreed 11 Dec 2026). Passed 11 Dec 2026 from Bangkok: 0.31 and 0.33 s after the 60 s cache expired, 15 ms cached, every item quoted, no warnings; `make lint test-all` passes. A load that has to open new connections (first after a restart, and once after a 62 s gap) took about 1 s; live check 13 re-measures from the B7 host
 
-### B7 Deploy · `in progress`
+### B7 Deploy · `done`
 - [x] Choose host for the Go service and Postgres: Google Cloud Run + Neon Postgres 18, both in Singapore (13 Dec 2026)
 - [x] Deploy to production with `make deploy` (one environment; local `make dev` stays dev). Live 13 Dec 2026 as v0.1.0: `/api/v1/ping` answers 200 with the key and 401 without it, search "nv" returns NVDA first. From Bangkok: search about 0.2 s, first request after 22 idle minutes 0.85 s with Neon awake, and 1.7–2.4 s in real use when both the API and Neon had to start (14 Dec). `/healthz` is blocked by Cloud Run from outside (404)
 - [x] Schedule `worker daily` at 05:30 Bangkok (moved from B1/B2/B4/B6): Cloud Scheduler starts the Cloud Run job; one manual trigger through the scheduler succeeded 13 Dec 2026
 - [x] Alert when the job logs that watchlist stocks still have no daily bars: done as B9 (Phase 2), 14 Dec 2026
-- [ ] Done when: the phone reaches the API over HTTPS and the jobs run every morning without help
+- [x] Done when: the phone reaches the API over HTTPS and the jobs run every morning without help. Phone over HTTPS passed 13 Dec 2026; the 05:30 job ran without help on 14 and 15 Dec 2026 (15 Dec: 30 s, exit 0, no warnings)
 
 ## Live checks to run later
 
