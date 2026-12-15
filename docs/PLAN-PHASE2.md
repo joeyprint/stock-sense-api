@@ -77,7 +77,7 @@ Sends to email and Slack. Setup and what to do: README "Deploy".
 
 ## B10 Indicator engine · `in progress`
 
-Plan: OpenSpec change `indicator-engine`. Built in 5 PRs (#9–#13), waiting for Joey to look at Supertrend on TradingView; the order there replaces the order below.
+Plan: OpenSpec change `indicator-engine`. Built in 5 PRs (#9–#13), Supertrend checked against pandas-ta-classic on real prices; the order there replaces the order below.
 
 `internal/indicator`: bars in, lines out; not enough data yet = null.
 
