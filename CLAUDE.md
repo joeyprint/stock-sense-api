@@ -43,4 +43,5 @@ Phase 2 plan: docs/PLAN-PHASE2.md. Phase 1 plan: docs/PLAN.md (source: the "เนเ
 - B8 done: split-adjusted prices and 5 years of daily bars (v0.1.1); `update-daily-bars` refetches the full history each morning and writes only changed rows.
 - B9 done: email and Slack message when the daily job fails, logs a warning or error, or cannot start (Cloud Monitoring alert, no code; README "Deploy").
 - B10 done: `internal/indicator` turns daily bars into lines (EMA 20/50/200, Supertrend, Bollinger, VWAP, RSI, MACD, ADX, ATR, average volume) from one catalog `indicator.List`, plus `Weekly`; pure math, no API yet. TradingView conventions; tests compare with `testdata/reference.json` (made-up bars).
-- Next: B11. DB tests use `storetest.Pool(t)`. Untested live behaviour is listed in docs/PLAN.md "Live checks to run later".
+- B11 done: `GET /api/v1/stocks/{symbol}/indicators?range=&indicators=` in `internal/stocks/indicators.go`: computes on all stored daily bars (1D: VWAP on the 5-minute candles) and returns one point per candle at the candle times; zones for RSI and ADX. Not released: Phase 2 ships once as v0.2.0 after B13.
+- Next: B12. DB tests use `storetest.Pool(t)`. Untested live behaviour is listed in docs/PLAN.md "Live checks to run later".
