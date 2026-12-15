@@ -42,4 +42,5 @@ Phase 2 plan: docs/PLAN-PHASE2.md. Phase 1 plan: docs/PLAN.md (source: the "เนเ
 - B7 in progress: API live on Cloud Run with Neon Postgres 18, `worker daily` scheduled at 05:30 Bangkok, first released as v0.1.0 (`main` = what runs in production, work happens on `develop`). Left: two unattended morning runs in a row (14 Dec passed, 15 Dec next).
 - B8 done: split-adjusted prices and 5 years of daily bars (v0.1.1); `update-daily-bars` refetches the full history each morning and writes only changed rows.
 - B9 done: email and Slack message when the daily job fails, logs a warning or error, or cannot start (Cloud Monitoring alert, no code; README "Deploy").
-- Next: finish B7, then B10. DB tests use `storetest.Pool(t)`. Untested live behaviour is listed in docs/PLAN.md "Live checks to run later".
+- B10 done: `internal/indicator` turns daily bars into lines (EMA 20/50/200, Supertrend, Bollinger, VWAP, RSI, MACD, ADX, ATR, average volume) from one catalog `indicator.List`, plus `Weekly`; pure math, no API yet. TradingView conventions; tests compare with `testdata/reference.json` (made-up bars).
+- Next: finish B7, then B11. DB tests use `storetest.Pool(t)`. Untested live behaviour is listed in docs/PLAN.md "Live checks to run later".
