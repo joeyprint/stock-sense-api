@@ -77,17 +77,17 @@ Sends to email and Slack. Setup and what to do: README "Deploy".
 
 ## B10 Indicator engine · `in progress`
 
-Plan: OpenSpec change `indicator-engine`, waiting for review. Built in 5 PRs; the order there replaces the order below.
+Plan: OpenSpec change `indicator-engine`. Built in 5 PRs (#9–#13), Supertrend checked against pandas-ta-classic on real prices; the order there replaces the order below.
 
 `internal/indicator`: bars in, lines out; not enough data yet = null.
 
-- [ ] B10.1 Base: SMA, EMA, Wilder average (the other functions use these)
-- [ ] B10.2 Trend: EMA 20/50/200, Supertrend (10, 3), ADX 14
-- [ ] B10.3 Momentum: RSI 14, MACD (12, 26, 9)
-- [ ] B10.4 Volatility and volume: Bollinger (20, 2), ATR 14, 20-day average volume, session VWAP
-- [ ] B10.5 Daily → weekly bars (week of New York trading dates; holidays, year end)
-- [ ] B10.6 Catalog: id, placement, levels, compute function
-- [ ] B10.7 Tests: golden file per indicator from independent libraries (TA-Lib; pandas-ta-classic for Supertrend) on made-up bars, because the repo is public and Alpaca prices are not ours to republish; plus short history, flat prices, zero volume
+- [x] B10.1 Base: SMA, EMA, Wilder average (the other functions use these)
+- [x] B10.2 Trend: EMA 20/50/200, Supertrend (10, 3), ADX 14
+- [x] B10.3 Momentum: RSI 14, MACD (12, 26, 9)
+- [x] B10.4 Volatility and volume: Bollinger (20, 2), ATR 14, 20-day average volume, session VWAP
+- [x] B10.5 Daily → weekly bars (week of New York trading dates; holidays, year end)
+- [x] B10.6 Catalog: id, placement, levels, compute function
+- [x] B10.7 Tests: golden file per indicator from independent libraries (TA-Lib; pandas-ta-classic for Supertrend) on made-up bars, because the repo is public and Alpaca prices are not ours to republish; plus short history, flat prices, zero volume
 - [ ] Done when: NVDA RSI 14, EMA 50, EMA 200 and MACD for one finished day match TradingView to 2 decimals (Joey reads TradingView)
 
 ## B11 Indicators API · `todo`
