@@ -17,7 +17,7 @@ No route changes, so there is no request/response to confirm and no `openapi.yam
 
 ## 4. Volatility and volume (PR)
 
-- [ ] 4.1 Bollinger (20, 2), 20-day average volume, VWAP. Verify: reference values, VWAP without volume has no value
+- [x] 4.1 Bollinger (20, 2), 20-day average volume, VWAP. Verify: reference values, VWAP without volume has no value
 
 ## 5. Weekly bars and real prices (PR)
 

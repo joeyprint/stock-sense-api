@@ -199,3 +199,23 @@ func TestSupertrendTurns(t *testing.T) {
 		t.Fatalf("up at the top %v, down at the end %v, %d turns, want up, down and 2 turns", up[39], down[59], turns)
 	}
 }
+
+func TestBollingerWhenPriceNeverMoves(t *testing.T) {
+	for _, line := range bollinger(barsAt(steps(100, 0, 30)...)) {
+		if got := lastValue(line); got != 100 {
+			t.Fatalf("%s = %v, want the price itself, 100", line.Name, got)
+		}
+	}
+}
+
+func TestVWAP(t *testing.T) {
+	bars := barsAt(10, 10, 20, 30)
+	for index, volume := range []float64{0, 300, 100, 0} {
+		bars[index].Volume = volume
+	}
+	values := vwap(bars)[0].Values
+	// No volume yet, then 300 at 10, then (300*10 + 100*20) / 400; a bar without volume changes nothing.
+	if !math.IsNaN(values[0]) || values[1] != 10 || values[2] != 12.5 || values[3] != 12.5 {
+		t.Fatalf("vwap = %v, want [no value, 10, 12.5, 12.5]", values)
+	}
+}
