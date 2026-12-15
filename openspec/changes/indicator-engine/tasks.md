@@ -13,7 +13,7 @@ No route changes, so there is no request/response to confirm and no `openapi.yam
 
 ## 3. Trend (PR)
 
-- [ ] 3.1 ATR 14, ADX 14 and Supertrend (10, 3). Verify: reference values, one line at a time for Supertrend, flat price gives 0
+- [x] 3.1 ATR 14, ADX 14 and Supertrend (10, 3). Verify: reference values, one line at a time for Supertrend, flat price gives 0
 
 ## 4. Volatility and volume (PR)
 
