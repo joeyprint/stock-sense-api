@@ -35,6 +35,8 @@ var List = []Indicator{
 	{ID: "ema20", Placement: Overlay, Compute: emaOfClose(20)},
 	{ID: "ema50", Placement: Overlay, Compute: emaOfClose(50)},
 	{ID: "ema200", Placement: Overlay, Compute: emaOfClose(200)},
+	{ID: "rsi14", Placement: Panel, Levels: []float64{30, 70}, Compute: rsi},
+	{ID: "macd", Placement: Panel, Levels: []float64{0}, Compute: macd},
 }
 
 func emaOfClose(length int) func(bars []Bar) []Line {

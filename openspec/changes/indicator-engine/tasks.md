@@ -9,7 +9,7 @@ No route changes, so there is no request/response to confirm and no `openapi.yam
 
 ## 2. Momentum (PR)
 
-- [ ] 2.1 RSI 14 and MACD (12, 26, 9). Verify: reference values, flat price gives RSI 50, only rising gives 100
+- [x] 2.1 RSI 14 and MACD (12, 26, 9). Verify: reference values, flat price gives RSI 50, only rising gives 100
 
 ## 3. Trend (PR)
 

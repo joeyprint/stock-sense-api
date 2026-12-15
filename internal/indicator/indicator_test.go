@@ -30,11 +30,17 @@ func loadReference(t *testing.T) ([]Bar, map[string]map[string][]*float64) {
 	return bars, loaded.Expected
 }
 
-// TestListMatchesReference compares every indicator with the other libraries, bar by bar.
+// TestListMatchesReference compares every indicator with the other libraries. The ones in startsDifferently
+// begin their averages on another bar than those libraries do, so only the last 100 bars are compared.
 func TestListMatchesReference(t *testing.T) {
+	startsDifferently := map[string]bool{"macd": true}
 	bars, expected := loadReference(t)
 	for _, indicator := range List {
 		t.Run(indicator.ID, func(t *testing.T) {
+			firstCompared := 0
+			if startsDifferently[indicator.ID] {
+				firstCompared = len(bars) - 100
+			}
 			lines := indicator.Compute(bars)
 			if len(lines) == 0 || len(lines) != len(expected[indicator.ID]) {
 				t.Fatalf("%d lines, reference has %d", len(lines), len(expected[indicator.ID]))
@@ -45,7 +51,7 @@ func TestListMatchesReference(t *testing.T) {
 					t.Fatalf("line %q has %d values, reference %d, want %d", line.Name, len(line.Values), len(want), len(bars))
 				}
 				for index, got := range line.Values {
-					if !sameValue(got, want[index]) {
+					if index >= firstCompared && !sameValue(got, want[index]) {
 						t.Fatalf("line %q bar %d = %v, want %v", line.Name, index, got, deref(want[index]))
 					}
 				}
@@ -94,5 +100,59 @@ func TestAverages(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// barsAt makes bars whose open, high, low and close are all the given price.
+func barsAt(prices ...float64) []Bar {
+	bars := make([]Bar, len(prices))
+	for index, price := range prices {
+		bars[index] = Bar{Open: price, High: price, Low: price, Close: price, Volume: 1000}
+	}
+	return bars
+}
+
+// steps is count prices starting at first, each step higher than the one before.
+func steps(first, step float64, count int) []float64 {
+	prices := make([]float64, count)
+	for index := range prices {
+		prices[index] = first + step*float64(index)
+	}
+	return prices
+}
+
+func lastValue(line Line) float64 { return line.Values[len(line.Values)-1] }
+
+func TestRSIExtremes(t *testing.T) {
+	testCases := []struct {
+		name string
+		step float64
+		want float64
+	}{
+		{"only rising", 1, 100},
+		{"only falling", -1, 0},
+		{"never moves", 0, 50},
+	}
+	for _, testCase := range testCases {
+		t.Run(testCase.name, func(t *testing.T) {
+			line := rsi(barsAt(steps(100, testCase.step, 60)...))[0]
+			if got := lastValue(line); got != testCase.want {
+				t.Fatalf("rsi = %v, want %v", got, testCase.want)
+			}
+			if !math.IsNaN(line.Values[13]) || math.IsNaN(line.Values[14]) {
+				t.Fatalf("values 13 and 14 = %v, %v, want the first value on the 15th bar", line.Values[13], line.Values[14])
+			}
+		})
+	}
+}
+
+func TestMACDFirstValues(t *testing.T) {
+	lines := macd(barsAt(steps(100, 1, 60)...))
+	for index, firstValue := range []int{25, 33, 33} { // 26 closes, then 9 distances
+		values := lines[index].Values
+		if !math.IsNaN(values[firstValue-1]) || math.IsNaN(values[firstValue]) {
+			t.Fatalf("%s: values %d and %d = %v, %v, want the first value at %d", lines[index].Name,
+				firstValue-1, firstValue, values[firstValue-1], values[firstValue], firstValue)
+		}
 	}
 }
