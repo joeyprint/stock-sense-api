@@ -92,15 +92,15 @@ Spec: `openspec/specs/indicators/spec.md`. Built in 5 PRs (#9–#13); the order 
 
 ## B11 Indicators API · `todo`
 
-- [ ] B11.1 **API gate**: contract below
-- [ ] B11.2 Move the "which bars belong to this range" part of `dailyCandles` into one function used by candles and indicators, so times always match. Existing candle tests must pass unedited
+- [x] B11.1 **API gate**: contract below, agreed with Joey 15 Dec 2026. Plan: OpenSpec change `indicators-api`
+- [ ] B11.2 ~~Move the "which bars belong to this range" part of `dailyCandles` into a shared function~~ Replaced (design): indicators call `Candles` for the range and pick values at its times, so times match without touching the candles code
 - [ ] B11.3 Service `stocks.Indicators` (daily ranges), then 1D VWAP from the cached 5-minute bars
 - [ ] B11.4 Handler + validation + tests (400, 404, 503, short history)
 - [ ] B11.5 `openapi.yaml`, Bruno `stocks/getIndicators.yml` and an invalid case
 - [ ] Done when: 4 indicators on 1Y in under 300 ms on the server; every `time` equals the candles `time`. Add a cache only if this fails
 
 ```
-GET /api/v1/stocks/NVDA/indicators?range=1Y&ids=ema20,rsi14,macd
+GET /api/v1/stocks/NVDA/indicators?range=1Y&indicators=ema20,rsi14,macd
 200
 { "data": {
     "symbol": "NVDA", "range": "1Y", "intervalMinutes": 1440,
@@ -118,12 +118,14 @@ GET /api/v1/stocks/NVDA/indicators?range=1Y&ids=ema20,rsi14,macd
 | Param | Rule |
 |---|---|
 | `range` | required: `1D`, `1M`, `6M`, `1Y`, `YTD` |
-| `ids` | required, comma separated, each id once; no other limit (the FE can show 5 overlays + 2 panels, the old limit of 6 was too low) |
-| ids on 1M–YTD | `ema20` `ema50` `ema200` `supertrend` `bb20` (overlay) · `rsi14` `macd` `adx14` `atr14` `volumeAvg20` (panel) |
-| ids on 1D | `vwap` only |
+| `indicators` | required, comma separated, each id once; no other limit (the FE can show 5 overlays + 2 panels, the old limit of 6 was too low) |
+| on 1M–YTD | `ema20` `ema50` `ema200` `supertrend` `bb20` (overlay) · `rsi14` `macd` `adx14` `atr14` `volumeAvg20` (panel) |
+| on 1D | `vwap` only, counted from 04:00 New York (the first 1D candle) |
 
 Errors: 400 `INVALID_PARAMETER` (`REQUIRED`, `OUT_OF_RANGE`, `INVALID_FORMAT`) · 404 `RESOURCE_NOT_FOUND` · 503 `SERVICE_UNAVAILABLE` (1D only, Alpaca down and nothing cached).
 Point `value` is null while there is not enough history. The latest value is the last point. `zone`: rsi14 `OVERSOLD` / `NEUTRAL` / `OVERBOUGHT`, adx14 `WEAK` / `STRONG`, others null. Today's unfinished bar is included, like the chart.
+
+Decided at the API gate (15 Dec 2026): query parameter `indicators`, not `ids` (says what the ids are); VWAP from 04:00, not 09:30; zones rsi14 below 30 / above 70, adx14 below 25 / from 25; points without enough history are sent with `value: null`.
 
 Changed from the artifact draft, and why:
 - `lines[]` for every indicator, not `value` for some and `macd/signal/histogram` for others → one type in OpenAPI, FE draws every line the same way, new indicators need no schema change. Supertrend = lines `up` and `down`.
