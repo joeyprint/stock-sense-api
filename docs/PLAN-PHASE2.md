@@ -12,7 +12,7 @@ Sizes: S = 0.5–1 day, M = 2–3 days, L = 4–5 days.
 | 3 | B10 Indicator engine | M–L | B8 | none | Pure math, no risk to the running API |
 | 4 | B11 Indicators API | M | B10 | 1 new | FE F7 can start |
 | 5 | B12 Signals | M | B10 | 2 extended | FE F8 can start |
-| 6 | B13 AI insight | M | B12 | 1 new, 1 extended | FE F10 can start |
+| 6 | B13 AI insight | M | B12 | 2 new | FE F10 can start |
 
 Each step merges to `develop` when done and the app works after each one. Phase 2 is released once, as v0.2.0, after B13 (Joey, 15 Dec 2026); production stays on v0.1.1 until then.
 
@@ -27,7 +27,7 @@ Each step merges to `develop` when done and the app works after each one. Phase 
 ## Keep Phase 1 working
 
 - API changes only **add** fields or routes. No rename, no removal, no type change.
-- `signal` or `insight` failing → `null` + log, never a failed page (same rule as provider failures today).
+- `signal` failing → `null` + log, never a failed page (same rule as provider failures today).
 - Existing tests stay as they are. Only expected edits: `adjustment` and history length in `provider/alpaca_test.go`, `stocks/daily_bars_test.go`, `job/daily_bars_test.go`, and new methods on test fakes.
 - Before/after check per step: save the JSON of details, candles (6 ranges) and watchlist for AAPL (no split), compare after the change; only new fields may differ.
 - Migrations only add tables, so a rollback to the previous revision still runs.
@@ -185,15 +185,16 @@ Changed from the artifact draft: **no `signals` table and no `compute-signals` j
 - [ ] B13.3 `provider/gemini.go` with Google's official Go SDK `google.golang.org/genai`: structured output, at most 5 calls at once, timeout per call. Blocked or cut-off answer = failure. News: Finnhub `company-news` (existing client and limiter), recent headlines and summaries per stock; the trial sets how many days and items
 - [ ] B13.4 Prompt: only the numbers and headlines we send, Thai, no buy/sell orders; says whether the news supports or goes against the chart, skips news that is not about the company. Try 10 stocks on `gemini-2.5-flash-lite`, `gemini-3.5-flash-lite`, `gemini-3.8-flash` (free tier); Joey picks on quality
 - [ ] B13.5 Job `ai-insight`, last in `worker daily`: active watchlist stocks with a signal and no row for that trading day → no repeat calls on weekends or reruns. A failure keeps the old insight and does not fail the run; more than half failing logs an error (B9 sends the email). No API key → skip with a log line
-- [ ] B13.6 `insight` in details, then `GET /api/v1/insights`
+- [ ] B13.6 `GET /api/v1/stocks/{symbol}/insight`, then `GET /api/v1/insights`
 - [ ] B13.7 Joey puts `GEMINI_API_KEY` in Secret Manager **before** the deploy; only the daily job gets it, not the API
 - [ ] B13.8 `openapi.yaml`, Bruno folder `insights/`, new spec `insights`, `.env.example`
 - [ ] Done when: after a 05:30 run every eligible watchlist stock has an insight before 06:00; first-week cost is inside the agreed budget
 
 ```
-GET /api/v1/stocks/NVDA      adds (null: never written, or not in the watchlist):
-"insight": { "asOfDate": "2026-12-11", "summary": "แนวโน้มขาขึ้นยังชัด แรงซื้อยังไม่ร้อนเกินไป",
-             "points": ["EMA 20 อยู่เหนือ EMA 50", "MACD เพิ่งตัดขึ้น"], "createdAt": "2026-12-13T22:41:00Z", "stale": false }
+GET /api/v1/stocks/NVDA/insight      own route, not a field of details (Joey, 16 Dec 2026)
+{ "data": { "asOfDate": "2026-12-11", "summary": "แนวโน้มขาขึ้นยังชัด แรงซื้อยังไม่ร้อนเกินไป",
+             "points": ["EMA 20 อยู่เหนือ EMA 50", "MACD เพิ่งตัดขึ้น"], "createdAt": "2026-12-13T22:41:00Z", "stale": false } }
+{ "data": null }      never written, or not in the watchlist; unknown stock = 404 as in details
 
 GET /api/v1/insights?page=1&pageSize=10      (paging rules = watchlist)
 { "data": { "items": [ { "symbol": "NVDA", "name": "NVIDIA Corporation", "signal": { "score": 62, "label": "ADD" },
