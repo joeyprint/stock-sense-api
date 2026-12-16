@@ -136,7 +136,19 @@ Changed from the artifact draft, and why:
 
 ## B12 Signals · `todo`
 
-- [ ] B12.1 **Rule table gate**: points per rule, thresholds, score → label. Shown with results for 10 real stocks before the rules are final
+- [x] B12.1 **Rule table gate** (approved by Joey, 16 Dec 2026). The label is a chart signal ("สัญญาณจากกราฟ"): indicators only, no news.
+
+  | Rule (daily bars; monthly = weekly bars with EMA 20/50 in place of 50/200) | Good | Bad |
+  |---|---|---|
+  | Close vs EMA 50 | above +10 | below −10 |
+  | EMA 50 vs EMA 200 | above +25 | below −25 |
+  | Supertrend | up +25 | down −25 |
+  | MACD vs signal (value = days since the cross, when within 10 days) | above +10 | below −10 |
+  | RSI 14 (value = RSI) | 50–70 +10 | 30–50 −10; above 70 or below 30 = 0 |
+  | ADX 14 ≥ 25 (value = ADX) | +20 with Supertrend up | −20 with Supertrend down; under 25 = 0 |
+
+  Score −100…+100. Label: ≥ +40 `ADD`, ≤ −40 `CAUTION`, otherwise `HOLD`. Stop-loss = last close − 2 × ATR 14.
+  Trial on 12 real stocks to 11 Dec 2026: daily label changes about 16 times a year, monthly about 5. The first draft (15–20 points each, cut at ±30) changed 34 times a year; a 5-day average did not help and would no longer add up to the reasons shown.
 - [ ] B12.2 **API gate**: contract below
 - [ ] B12.3 `internal/signals`: finished daily bars → score, label, reasons, stop-loss. Daily from daily bars, monthly from weekly bars (current week included up to the last finished day). Only finished days count, so the signal does not move during trading
 - [ ] B12.4 Tests: each rule, score limits ±100, under 60 bars → null, same input → same output
@@ -199,11 +211,12 @@ Cost for 50 stocks a day, about 1,500 tokens in and 700 out each (prices checked
 Now (blocks B8 / B11):
 1. ~~B8 first, as a bug fix on production?~~ Yes (Joey, 14 Dec 2026)
 2. ~~VWAP on 1D only, no indicators on 1H?~~ Yes (Joey, 14 Dec 2026). The full B11 contract still goes through its API gate
-3. No `signals` table, compute on read. OK?
+3. ~~No `signals` table, compute on read?~~ Yes (Joey, 15 Dec 2026)
 
 Before B12:
-4. Three or four labels? The artifact says four "as in the hi-fi" (`ADD` `HOLD` `WAIT` `CAUTION`); the FE session reads three in the hi-fi (เข้าเพิ่ม / ถือ / ระวัง). (suggest three, if the hi-fi is right: fewer thresholds to explain)
+4. ~~Three or four labels?~~ Three: `ADD` `HOLD` `CAUTION`; the FE shows เข้าเพิ่ม / ถือ / ระวัง (the hi-fi chip's "ควรขาย" becomes "ระวัง": a warning, not a sell order) (Joey, 15 Dec 2026)
 
 Before B13:
 5. Monthly budget for Claude? Model is picked from the 10-stock trial.
 6. Add the official Anthropic Go SDK as a dependency? (suggest yes: retries, typed errors, structured output)
+7. News in the AI insight? Joey wants to talk it through before B13 (16 Dec 2026). Today's plan sends only our numbers. Option on the table: Finnhub company headlines, summarised as "news to know", with a warning when the news disagrees with the chart; the label stays the chart signal either way.
