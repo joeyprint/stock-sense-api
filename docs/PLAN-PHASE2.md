@@ -136,8 +136,20 @@ Changed from the artifact draft, and why:
 
 ## B12 Signals · `todo`
 
-- [ ] B12.1 **Rule table gate**: points per rule, thresholds, score → label. Shown with results for 10 real stocks before the rules are final
-- [ ] B12.2 **API gate**: contract below
+- [x] B12.1 **Rule table gate** (approved by Joey, 16 Dec 2026). The label is a chart signal ("สัญญาณจากกราฟ"): indicators only, no news.
+
+  | Rule (daily bars; monthly = weekly bars with EMA 20/50 in place of 50/200) | Good | Bad |
+  |---|---|---|
+  | Close vs EMA 50 | above +10 | below −10 |
+  | EMA 50 vs EMA 200 | above +25 | below −25 |
+  | Supertrend | up +25 | down −25 |
+  | MACD vs signal (value = days since the cross, when within 10 days) | above +10 | below −10 |
+  | RSI 14 (value = RSI) | 50–70 +10 | 30–50 −10; above 70 or below 30 = 0 |
+  | ADX 14 ≥ 25 (value = ADX) | +20 with Supertrend up | −20 with Supertrend down; under 25 = 0 |
+
+  Score −100…+100. Label: ≥ +40 `ADD`, ≤ −40 `CAUTION`, otherwise `HOLD`. Stop-loss = last close − 2 × ATR 14.
+  Trial on 12 real stocks to 11 Dec 2026: daily label changes about 16 times a year, monthly about 5. The first draft (15–20 points each, cut at ±30) changed 34 times a year; a 5-day average did not help and would no longer add up to the reasons shown.
+- [x] B12.2 **API gate**: contract below (approved by Joey, 16 Dec 2026, with `points` per reason; labels and reason codes are Go constants and `enum`s in `openapi.yaml`). OpenSpec change `signals`
 - [ ] B12.3 `internal/signals`: finished daily bars → score, label, reasons, stop-loss. Daily from daily bars, monthly from weekly bars (current week included up to the last finished day). Only finished days count, so the signal does not move during trading
 - [ ] B12.4 Tests: each rule, score limits ±100, under 60 bars → null, same input → same output
 - [ ] B12.5 `signal` in details; then in each watchlist item (one query for the page)
@@ -145,18 +157,24 @@ Changed from the artifact draft, and why:
 - [ ] Done when: details and watchlist show the same signal for every watchlist stock; reasons match the chart lines; 20-stock watchlist load time before and after is written here and grows less than 100 ms
 
 ```
-GET /api/v1/stocks/NVDA      adds:
+GET /api/v1/stocks/META      adds (real values of 11 Dec 2026 from the B12.1 trial):
 "signal": {
   "asOfDate": "2026-12-11",
-  "daily":   { "score": 62, "label": "ADD",  "reasons": [ { "code": "EMA20_ABOVE_EMA50", "value": null }, { "code": "MACD_CROSS_UP", "value": 2 } ] },
-  "monthly": { "score": 18, "label": "HOLD", "reasons": [ { "code": "RSI_WEEKLY_NEUTRAL", "value": 55.2 } ] },
-  "risk":    { "stopLoss": 118.42, "atr": 4.92 } }
+  "daily":   { "score": 80, "label": "ADD", "reasons": [
+               { "code": "PRICE_ABOVE_EMA50",  "value": null, "points": 10 },
+               { "code": "EMA50_ABOVE_EMA200", "value": null, "points": 25 },
+               { "code": "SUPERTREND_UP",      "value": null, "points": 25 },
+               { "code": "MACD_ABOVE_SIGNAL",  "value": null, "points": 10 },
+               { "code": "RSI_STRONG",         "value": 62.5, "points": 10 },
+               { "code": "TREND_WEAK",         "value": 16.5, "points": 0 } ] },
+  "monthly": { "score": 10, "label": "HOLD", "reasons": [ { "code": "MACD_CROSS_DOWN", "value": 5, "points": -10 }, … ] },
+  "risk":    { "stopLoss": 635.54, "atr": 25.90 } }
 
 GET /api/v1/watchlist        each item adds (also in POST and PATCH answers):
-"signal": { "asOfDate": "2026-12-11", "score": 62, "label": "ADD" }
+"signal": { "asOfDate": "2026-12-11", "score": 80, "label": "ADD" }
 ```
 
-`signal` null: under 60 finished days, or inactive. `monthly` null: under 50 weeks. `reasons[].value` (FE request) is the number the Thai text needs: the RSI value, or trading days since a cross; null when there is none. Each code's meaning is listed in `openapi.yaml`. Labels: question 4; Thai words live in the FE.
+`signal` null: under 60 finished days, or inactive. `monthly` null: under 50 weeks. 60–199 days: the EMA 50/200 rule is skipped (score within ±75). `reasons[].value` (FE request) is the number the Thai text needs: the RSI or ADX value, or bars since a MACD cross; null when there is none. `points` add up to `score`. Codes are listed in the OpenSpec change `signals` and `openapi.yaml`. Labels: question 4; Thai words live in the FE. No new errors; no `source` (our own data).
 
 Changed from the artifact draft: **no `signals` table and no `compute-signals` job.** Same bars + same rules = same result, so it is computed when read. Past signals can be recomputed from 5 years of bars at any time. A table would need syncing after every rule change or split and could disagree with the chart. Add one if the load-time check fails.
 
@@ -199,11 +217,12 @@ Cost for 50 stocks a day, about 1,500 tokens in and 700 out each (prices checked
 Now (blocks B8 / B11):
 1. ~~B8 first, as a bug fix on production?~~ Yes (Joey, 14 Dec 2026)
 2. ~~VWAP on 1D only, no indicators on 1H?~~ Yes (Joey, 14 Dec 2026). The full B11 contract still goes through its API gate
-3. No `signals` table, compute on read. OK?
+3. ~~No `signals` table, compute on read?~~ Yes (Joey, 15 Dec 2026)
 
 Before B12:
-4. Three or four labels? The artifact says four "as in the hi-fi" (`ADD` `HOLD` `WAIT` `CAUTION`); the FE session reads three in the hi-fi (เข้าเพิ่ม / ถือ / ระวัง). (suggest three, if the hi-fi is right: fewer thresholds to explain)
+4. ~~Three or four labels?~~ Three: `ADD` `HOLD` `CAUTION`; the FE shows เข้าเพิ่ม / ถือ / ระวัง (the hi-fi chip's "ควรขาย" becomes "ระวัง": a warning, not a sell order) (Joey, 15 Dec 2026)
 
 Before B13:
 5. Monthly budget for Claude? Model is picked from the 10-stock trial.
 6. Add the official Anthropic Go SDK as a dependency? (suggest yes: retries, typed errors, structured output)
+7. News in the AI insight? Joey wants to talk it through before B13 (16 Dec 2026). Today's plan sends only our numbers. Option on the table: Finnhub company headlines, summarised as "news to know", with a warning when the news disagrees with the chart; the label stays the chart signal either way.
