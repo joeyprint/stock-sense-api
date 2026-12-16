@@ -4,8 +4,8 @@ Rule table approved on 16 Dec 2026 (B12.1); request/response agreed on 16 Dec 20
 
 ## 1. Signals package (PR)
 
-- [ ] 1.1 `internal/signals`: `Label` and `Code` constants, types, `Compute` with the six rules, labels, reasons and risk. Verify: every rule on both sides; RSI 70/50/30 edges; ADX 25 edge; MACD cross 0 and 10 bars ago vs 11; scores ±100; labels at 40, 39, −39, −40; points add up to score; 59 bars → nil; 120 bars → no EMA 200 reason and monthly nil; same input → same output
-- [ ] 1.2 Run the package on local real data to 11 Dec 2026 and check it reproduces the B12.1 trial results (12 stocks, `docs/PLAN-PHASE2.md`). Real market data stays out of the repo; tests use made-up bars
+- [x] 1.1 `internal/signals`: `Label` and `Code` constants, types, `Compute` with the six rules, labels, reasons and risk. Verify: every rule on both sides; RSI 70/50/30 edges; ADX 25 edge; MACD cross 0 and 10 bars ago vs 11; scores ±100; labels at 40, 39, −39, −40; points add up to score; 59 bars → nil; 120 bars → no EMA 200 reason and monthly nil; same input → same output
+- [x] 1.2 Run the package on local real data to 11 Dec 2026 and check it reproduces the B12.1 trial results (12 stocks, `docs/PLAN-PHASE2.md`). Real market data stays out of the repo; tests use made-up bars. Result 16 Dec 2026: daily and monthly scores, labels and stop-losses equal the trial for all 12 stocks
 
 ## 2. Details and watchlist (PR)
 
