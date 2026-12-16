@@ -125,6 +125,7 @@ paths:
         % change per range from stored daily closes, and the Alpaca market clock. Price and clock are reused 60 s.
         The first call for a symbol stores 5 years of daily bars, so it can take a second or two.
         A provider failure never fails the call: stored data is served and `source.delayed` is true.
+        `signal` is a chart signal from fixed indicator rules on finished daily bars (no news); see the `Signal` schema.
       parameters:
         - name: symbol
           in: path
@@ -155,6 +156,29 @@ paths:
                     - { range: 1Y, amount: 48.26, percent: 60.32 }
                     - { range: YTD, amount: 38.26, percent: 42.51 }
                   market: { isOpen: false, nextOpen: "2026-12-09T14:30:00Z", nextClose: "2026-12-09T21:00:00Z" }
+                  signal:
+                    asOfDate: "2026-12-08"
+                    daily:
+                      score: -100
+                      label: CAUTION
+                      reasons:
+                        - { code: PRICE_BELOW_EMA50, value: null, points: -10 }
+                        - { code: EMA50_BELOW_EMA200, value: null, points: -25 }
+                        - { code: SUPERTREND_DOWN, value: null, points: -25 }
+                        - { code: MACD_CROSS_DOWN, value: 3, points: -10 }
+                        - { code: RSI_WEAK, value: 32.6, points: -10 }
+                        - { code: TREND_STRONG, value: 44.4, points: -20 }
+                    monthly:
+                      score: -100
+                      label: CAUTION
+                      reasons:
+                        - { code: PRICE_BELOW_EMA20, value: null, points: -10 }
+                        - { code: EMA20_BELOW_EMA50, value: null, points: -25 }
+                        - { code: SUPERTREND_DOWN, value: null, points: -25 }
+                        - { code: MACD_BELOW_SIGNAL, value: null, points: -10 }
+                        - { code: RSI_WEAK, value: 31.1, points: -10 }
+                        - { code: TREND_STRONG, value: 28.2, points: -20 }
+                    risk: { stopLoss: 107.34, atr: 10.09 }
                   source: { provider: alpaca, asOfTime: "2026-12-09T05:40:00Z", delayed: false }
         "400":
           description: The symbol has characters other than A-Z or `.`, or is longer than 10
@@ -359,7 +383,7 @@ paths:
       summary: One page of the watchlist in the user's order, with prices
       description: |
         Quotes are fetched only for the requested page (cached 60 seconds, shared with the details page), so the numbers
-        match `GET /api/v1/stocks/{symbol}`. A stock that was later delisted stays with `active: false` and `quote: null`
+        match `GET /api/v1/stocks/{symbol}`, and so does each `signal` (the daily rating). A stock that was later delisted stays with `active: false`, `quote: null` and `signal: null`
         (show it greyed out and offer to remove it; its details page answers 404).
         Infinite scroll: load the next `page` until `totalPages`. After a delete, later stocks move up one place, so reload
         the pages already loaded. The list holds at most 50, so `pageSize=50` always returns every stock (reorder mode).
@@ -383,9 +407,9 @@ paths:
               example:
                 data:
                   items:
-                    - { symbol: NVDA, name: NVIDIA Corporation, exchange: NASDAQ, type: stock, active: true, position: 0, addedAt: "2026-12-10T09:12:00Z", quote: { last: 124.45, time: "2026-12-11T05:47:00Z", previousClose: 125.57, changePercent: -0.89, sparkline: [118.2, 121.5, 132.82, 125.57] } }
-                    - { symbol: SPY, name: State Street SPDR S&P 500 ETF Trust, exchange: ARCA, type: etf, active: true, position: 1, addedAt: "2026-12-10T09:15:00Z", quote: { last: 702.9, time: "2026-12-11T05:47:00Z", previousClose: 703.5, changePercent: -0.09, sparkline: [690.1, 724.75, 703.5] } }
-                    - { symbol: GONE, name: Delisted Corp, exchange: NYSE, type: stock, active: false, position: 2, addedAt: "2026-11-02T03:00:00Z", quote: null }
+                    - { symbol: NVDA, name: NVIDIA Corporation, exchange: NASDAQ, type: stock, active: true, position: 0, addedAt: "2026-12-10T09:12:00Z", quote: { last: 124.45, time: "2026-12-11T05:47:00Z", previousClose: 125.57, changePercent: -0.89, sparkline: [118.2, 121.5, 132.82, 125.57] }, signal: { asOfDate: "2026-12-10", score: -100, label: CAUTION } }
+                    - { symbol: SPY, name: State Street SPDR S&P 500 ETF Trust, exchange: ARCA, type: etf, active: true, position: 1, addedAt: "2026-12-10T09:15:00Z", quote: { last: 702.9, time: "2026-12-11T05:47:00Z", previousClose: 703.5, changePercent: -0.09, sparkline: [690.1, 724.75, 703.5] }, signal: { asOfDate: "2026-12-10", score: -50, label: CAUTION } }
+                    - { symbol: GONE, name: Delisted Corp, exchange: NYSE, type: stock, active: false, position: 2, addedAt: "2026-11-02T03:00:00Z", quote: null, signal: null }
                   page: 1
                   pageSize: 10
                   total: 3
@@ -435,7 +459,7 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/WatchlistItemEnvelope" }
               example:
-                data: { symbol: NVDA, name: NVIDIA Corporation, exchange: NASDAQ, type: stock, active: true, position: 2, addedAt: "2026-12-11T03:00:00Z", quote: { last: 124.45, time: "2026-12-11T05:47:00Z", previousClose: 125.57, changePercent: -0.89, sparkline: [118.2, 121.5, 132.82, 125.57] } }
+                data: { symbol: NVDA, name: NVIDIA Corporation, exchange: NASDAQ, type: stock, active: true, position: 2, addedAt: "2026-12-11T03:00:00Z", quote: { last: 124.45, time: "2026-12-11T05:47:00Z", previousClose: 125.57, changePercent: -0.89, sparkline: [118.2, 121.5, 132.82, 125.57] }, signal: { asOfDate: "2026-12-10", score: -100, label: CAUTION } }
         "200":
           description: Already listed; the existing item
           headers:
@@ -508,8 +532,8 @@ paths:
               example:
                 data:
                   items:
-                    - { symbol: SPY, name: State Street SPDR S&P 500 ETF Trust, exchange: ARCA, type: etf, active: true, position: 0, addedAt: "2026-12-10T09:15:00Z", quote: { last: 702.9, time: "2026-12-11T05:47:00Z", previousClose: 703.5, changePercent: -0.09, sparkline: [690.1, 724.75, 703.5] } }
-                    - { symbol: NVDA, name: NVIDIA Corporation, exchange: NASDAQ, type: stock, active: true, position: 1, addedAt: "2026-12-10T09:12:00Z", quote: { last: 124.45, time: "2026-12-11T05:47:00Z", previousClose: 125.57, changePercent: -0.89, sparkline: [118.2, 121.5, 132.82, 125.57] } }
+                    - { symbol: SPY, name: State Street SPDR S&P 500 ETF Trust, exchange: ARCA, type: etf, active: true, position: 0, addedAt: "2026-12-10T09:15:00Z", quote: { last: 702.9, time: "2026-12-11T05:47:00Z", previousClose: 703.5, changePercent: -0.09, sparkline: [690.1, 724.75, 703.5] }, signal: { asOfDate: "2026-12-10", score: -50, label: CAUTION } }
+                    - { symbol: NVDA, name: NVIDIA Corporation, exchange: NASDAQ, type: stock, active: true, position: 1, addedAt: "2026-12-10T09:12:00Z", quote: { last: 124.45, time: "2026-12-11T05:47:00Z", previousClose: 125.57, changePercent: -0.89, sparkline: [118.2, 121.5, 132.82, 125.57] }, signal: { asOfDate: "2026-12-10", score: -100, label: CAUTION } }
                   source: { provider: alpaca, asOfTime: "2026-12-11T05:47:00Z", delayed: true }
         "400":
           description: The body is not JSON, `symbols` is missing, or `symbols` does not match the watchlist
@@ -639,7 +663,7 @@ components:
       properties:
         data:
           type: object
-          required: [symbol, name, exchange, type, inWatchlist, profile, price, changes, market, source]
+          required: [symbol, name, exchange, type, inWatchlist, profile, price, changes, market, signal, source]
           properties:
             symbol: { type: string, example: NVDA }
             name: { type: string, description: Finnhub company name, or the Alpaca name when there is no profile }
@@ -686,6 +710,7 @@ components:
                 isOpen: { type: boolean }
                 nextOpen: { type: string, format: date-time }
                 nextClose: { type: string, format: date-time }
+            signal: { $ref: "#/components/schemas/Signal" }
             source: { $ref: "#/components/schemas/Source" }
     CandlesEnvelope:
       type: object
@@ -756,7 +781,7 @@ components:
             source: { $ref: "#/components/schemas/Source" }
     WatchlistItem:
       type: object
-      required: [symbol, name, exchange, type, active, position, addedAt, quote]
+      required: [symbol, name, exchange, type, active, position, addedAt, quote, signal]
       properties:
         symbol: { type: string, example: NVDA }
         name: { type: string, example: NVIDIA Corporation }
@@ -776,6 +801,62 @@ components:
             previousClose: { type: number, nullable: true, description: The regular-session close the 1D change compares against }
             changePercent: { type: number, nullable: true, description: "1D change in percent (-0.89 = -0.89%); null without previousClose" }
             sparkline: { type: array, items: { type: number }, description: "Daily closes from the 1M reference close onward, oldest first (about 22 points)" }
+        signal:
+          type: object
+          nullable: true
+          description: "The daily rating, equal to `signal.daily` of `GET /api/v1/stocks/{symbol}`. Null when inactive or under 60 finished days."
+          required: [asOfDate, score, label]
+          properties:
+            asOfDate: { type: string, format: date }
+            score: { type: integer, minimum: -100, maximum: 100 }
+            label: { $ref: "#/components/schemas/SignalLabel" }
+    Signal:
+      type: object
+      nullable: true
+      description: |
+        Chart signal from fixed indicator rules, computed when read from finished daily bars only: the bar of a New York
+        trading day counts from 16:15 New York (close plus the 15-minute SIP delay), so it does not move during trading.
+        Null under 60 finished days. Not investment advice; the frontend shows that text.
+      required: [asOfDate, daily, monthly, risk]
+      properties:
+        asOfDate: { type: string, format: date, description: Date of the latest finished daily bar }
+        daily: { $ref: "#/components/schemas/SignalRating" }
+        monthly:
+          allOf: [{ $ref: "#/components/schemas/SignalRating" }]
+          nullable: true
+          description: Same rules on weekly bars with EMA 20/50 in place of EMA 50/200. Null under 50 weekly bars.
+        risk:
+          type: object
+          required: [stopLoss, atr]
+          properties:
+            stopLoss: { type: number, description: Latest finished close minus 2 × ATR 14, 2 decimals }
+            atr: { type: number, description: ATR 14 of the daily bars in USD, 2 decimals }
+    SignalRating:
+      type: object
+      required: [score, label, reasons]
+      properties:
+        score: { type: integer, minimum: -100, maximum: 100, description: Sum of the reasons' points }
+        label: { $ref: "#/components/schemas/SignalLabel" }
+        reasons:
+          type: array
+          description: |
+            One per rule, in this order: close vs fast EMA (±10), fast vs slow EMA (±25; left out under 200 daily bars),
+            Supertrend (±25), MACD vs signal (±10), RSI 14 (50–70 +10, 30–50 −10, else 0), ADX 14 (≥25: ±20 with Supertrend, else 0).
+          items:
+            type: object
+            required: [code, value, points]
+            properties:
+              code: { $ref: "#/components/schemas/SignalReasonCode" }
+              value: { type: number, nullable: true, description: "Bars since the MACD cross for MACD_CROSS_*, RSI for RSI_*, ADX for TREND_*; otherwise null" }
+              points: { type: integer }
+    SignalLabel:
+      type: string
+      description: "ADD: score +40 or more; CAUTION: −40 or less; HOLD otherwise. Thai words live in the frontend."
+      enum: [ADD, HOLD, CAUTION]
+    SignalReasonCode:
+      type: string
+      description: "MACD_CROSS_* when MACD crossed its signal line within the last 10 bars; EMA20 codes are the monthly rating's."
+      enum: [PRICE_ABOVE_EMA50, PRICE_BELOW_EMA50, EMA50_ABOVE_EMA200, EMA50_BELOW_EMA200, PRICE_ABOVE_EMA20, PRICE_BELOW_EMA20, EMA20_ABOVE_EMA50, EMA20_BELOW_EMA50, SUPERTREND_UP, SUPERTREND_DOWN, MACD_CROSS_UP, MACD_CROSS_DOWN, MACD_ABOVE_SIGNAL, MACD_BELOW_SIGNAL, RSI_HOT, RSI_STRONG, RSI_WEAK, RSI_OVERSOLD, TREND_STRONG, TREND_WEAK]
     WatchlistEnvelope:
       type: object
       properties:

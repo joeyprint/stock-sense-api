@@ -42,5 +42,9 @@ WHERE symbols.symbol = @symbol AND symbols.active;
 SELECT date, open::float8 AS open, high::float8 AS high, low::float8 AS low, close::float8 AS close, volume
 FROM daily_bars WHERE symbol = @symbol AND date >= @since ORDER BY date;
 
+-- name: DailyBarsOf :many
+SELECT symbol, date, open::float8 AS open, high::float8 AS high, low::float8 AS low, close::float8 AS close, volume
+FROM daily_bars WHERE symbol = ANY(@symbols::text[]) ORDER BY symbol, date;
+
 -- name: SymbolsWithDailyBars :many
 SELECT DISTINCT symbol FROM daily_bars ORDER BY symbol;

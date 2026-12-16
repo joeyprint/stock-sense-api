@@ -108,7 +108,7 @@ func TestDetails(t *testing.T) {
 		`"profile":{"industry":"Semiconductors","logoUrl":"https://logo/nvda.png","website":"https://www.nvidia.com","marketCap":3129625883200,"ipoDate":"1999-01-22","asOfTime":"2026-12-09T06:00:00Z"},` +
 		`"price":{"last":128.26,"time":"2026-12-09T05:30:00Z","previousClose":129.86},` +
 		`"changes":[{"range":"1D","amount":-1.6,"percent":-1.23},{"range":"1M","amount":8.26,"percent":6.88},{"range":"6M","amount":28.26,"percent":28.26},{"range":"1Y","amount":48.26,"percent":60.32},{"range":"YTD","amount":38.26,"percent":42.51}],` +
-		`"market":{"isOpen":false,"nextOpen":"2026-12-09T14:30:00Z","nextClose":"2026-12-09T21:00:00Z"},` +
+		`"market":{"isOpen":false,"nextOpen":"2026-12-09T14:30:00Z","nextClose":"2026-12-09T21:00:00Z"},"signal":null,` +
 		`"source":{"provider":"alpaca","asOfTime":"2026-12-09T05:30:00Z","delayed":false}}`
 	if string(got) != want {
 		t.Fatalf("details\n got %s\nwant %s", got, want)

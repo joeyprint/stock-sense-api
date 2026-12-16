@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"stock-sense-api/internal/signals"
 	"stock-sense-api/internal/stocks"
 )
 
@@ -47,11 +48,15 @@ func stocksServer(detailer *fakeDetailer, logs io.Writer) http.Handler {
 }
 
 func TestStockDetailsResponse(t *testing.T) {
-	asOf := time.Date(2026, 12, 9, 5, 40, 0, 0, time.UTC)
+	asOf, crossAge := time.Date(2026, 12, 9, 5, 40, 0, 0, time.UTC), 2.0
 	detailer := &fakeDetailer{details: stocks.Details{Symbol: "BRK.B", Name: "Berkshire Hathaway Inc", Exchange: "NYSE", Type: "stock",
 		Price:   &stocks.Price{Last: 512.3, Time: asOf},
 		Changes: []stocks.Change{{Range: "1D"}},
-		Source:  stocks.Source{Provider: "alpaca", AsOfTime: &asOf, Delayed: true}}}
+		Signal: &signals.Signal{AsOfDate: "2026-12-08",
+			Daily: signals.Rating{Score: 35, Label: signals.LabelHold, Reasons: []signals.Reason{
+				{Code: signals.CodeSupertrendUp, Points: 25}, {Code: signals.CodeMACDCrossUp, Value: &crossAge, Points: 10}}},
+			Risk: signals.Risk{StopLoss: 498.1, ATR: 7.1}},
+		Source: stocks.Source{Provider: "alpaca", AsOfTime: &asOf, Delayed: true}}}
 	var logs bytes.Buffer
 	detailer.providerErrs = []error{errors.New("alpaca clock: status 500")}
 
@@ -62,6 +67,8 @@ func TestStockDetailsResponse(t *testing.T) {
 	want := `{"data":{"symbol":"BRK.B","name":"Berkshire Hathaway Inc","exchange":"NYSE","type":"stock","inWatchlist":false,` +
 		`"profile":null,"price":{"last":512.3,"time":"2026-12-09T05:40:00Z","previousClose":null},` +
 		`"changes":[{"range":"1D","amount":null,"percent":null}],"market":null,` +
+		`"signal":{"asOfDate":"2026-12-08","daily":{"score":35,"label":"HOLD","reasons":[{"code":"SUPERTREND_UP","value":null,"points":25},` +
+		`{"code":"MACD_CROSS_UP","value":2,"points":10}]},"monthly":null,"risk":{"stopLoss":498.1,"atr":7.1}},` +
 		`"source":{"provider":"alpaca","asOfTime":"2026-12-09T05:40:00Z","delayed":true}}}`
 	if got := strings.TrimSpace(recorder.Body.String()); got != want {
 		t.Fatalf("body\n got %s\nwant %s", got, want)

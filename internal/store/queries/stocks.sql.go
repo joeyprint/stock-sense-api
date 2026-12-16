@@ -11,6 +11,49 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const dailyBarsOf = `-- name: DailyBarsOf :many
+SELECT symbol, date, open::float8 AS open, high::float8 AS high, low::float8 AS low, close::float8 AS close, volume
+FROM daily_bars WHERE symbol = ANY($1::text[]) ORDER BY symbol, date
+`
+
+type DailyBarsOfRow struct {
+	Symbol string
+	Date   pgtype.Date
+	Open   float64
+	High   float64
+	Low    float64
+	Close  float64
+	Volume int64
+}
+
+func (q *Queries) DailyBarsOf(ctx context.Context, symbols []string) ([]DailyBarsOfRow, error) {
+	rows, err := q.db.Query(ctx, dailyBarsOf, symbols)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []DailyBarsOfRow
+	for rows.Next() {
+		var i DailyBarsOfRow
+		if err := rows.Scan(
+			&i.Symbol,
+			&i.Date,
+			&i.Open,
+			&i.High,
+			&i.Low,
+			&i.Close,
+			&i.Volume,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const dailyBarsSince = `-- name: DailyBarsSince :many
 SELECT date, open::float8 AS open, high::float8 AS high, low::float8 AS low, close::float8 AS close, volume
 FROM daily_bars WHERE symbol = $1 AND date >= $2 ORDER BY date

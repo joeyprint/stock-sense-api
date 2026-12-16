@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"stock-sense-api/internal/provider"
+	"stock-sense-api/internal/signals"
 	"stock-sense-api/internal/stocks"
 	"stock-sense-api/internal/store/storetest"
 )
@@ -49,6 +50,15 @@ func (fake *fakeQuotes) Quotes(_ context.Context, symbols []string) (map[string]
 		providerErrs = []error{fake.err}
 	}
 	return quotes, stocks.Source{Provider: "alpaca", Delayed: fake.err != nil}, providerErrs, nil
+}
+
+// Signals rates every symbol it is asked for +50 ADD.
+func (fake *fakeQuotes) Signals(_ context.Context, symbols []string) (map[string]*signals.Signal, error) {
+	result := map[string]*signals.Signal{}
+	for _, symbol := range symbols {
+		result[symbol] = &signals.Signal{AsOfDate: "2026-12-10", Daily: signals.Rating{Score: 50, Label: signals.LabelAdd}}
+	}
+	return result, nil
 }
 
 // list returns every item (one page of the largest size).
@@ -92,7 +102,8 @@ func TestAddListRemove(t *testing.T) {
 	}
 
 	first, created, providerErr, err := service.Add(ctx, "NVDA")
-	if err != nil || providerErr != nil || !created || first.Position != 0 || first.Name != "NVIDIA Corporation" || !first.Active || first.Quote == nil {
+	if err != nil || providerErr != nil || !created || first.Position != 0 || first.Name != "NVIDIA Corporation" || !first.Active || first.Quote == nil ||
+		first.Signal == nil || *first.Signal != (signals.Brief{AsOfDate: "2026-12-10", Score: 50, Label: signals.LabelAdd}) {
 		t.Fatalf("add NVDA = %+v created %v providerErr %v err %v", first, created, providerErr, err)
 	}
 	if storedBars(t, db, "NVDA") != 1 {
@@ -141,8 +152,8 @@ func TestInactiveStockStaysListed(t *testing.T) {
 	if _, err := db.Exec(ctx, `UPDATE symbols SET active = false WHERE symbol = 'NVDA'`); err != nil {
 		t.Fatal(err)
 	}
-	if items := list(t, service); len(items) != 1 || items[0].Active || items[0].Quote != nil {
-		t.Fatalf("list = %+v, want NVDA with active false and no quote", items)
+	if items := list(t, service); len(items) != 1 || items[0].Active || items[0].Quote != nil || items[0].Signal != nil {
+		t.Fatalf("list = %+v, want NVDA with active false, no quote and no signal", items)
 	}
 }
 
@@ -210,7 +221,7 @@ func TestReorder(t *testing.T) {
 	listing, _, err := service.Reorder(ctx, []string{"NVDA", "SPY"})
 	items := listing.Items
 	if err != nil || len(items) != 2 || items[0].Symbol != "NVDA" || items[0].Position != 0 || items[1].Symbol != "SPY" || items[1].Position != 1 ||
-		items[0].Quote == nil || items[1].Quote == nil || listing.Source.Provider != "alpaca" {
+		items[0].Quote == nil || items[1].Quote == nil || items[1].Signal == nil || listing.Source.Provider != "alpaca" {
 		t.Fatalf("reorder = %+v err %v", listing, err)
 	}
 
@@ -256,7 +267,7 @@ func TestListPages(t *testing.T) {
 	}
 
 	page, _, _ = service.List(ctx, 1, 2)
-	if len(page.Items) != 2 || page.Items[0].Quote == nil || len(quotes.asked[1]) != 2 {
+	if len(page.Items) != 2 || page.Items[0].Quote == nil || page.Items[1].Signal == nil || len(quotes.asked[1]) != 2 {
 		t.Fatalf("page 1 = %+v, asked %v: want quotes for NVDA and SPY only", page, quotes.asked)
 	}
 
