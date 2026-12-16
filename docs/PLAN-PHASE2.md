@@ -1,6 +1,6 @@
 # Phase 2 backend plan: indicators, signals, AI insight
 
-Status: B8 done, released as v0.1.1 (14 Dec 2026). B9 done (14 Dec 2026, no release needed). B10 done (15 Dec 2026). B11 done (15 Dec 2026, not released yet). Next: B12. Open questions at the end. Source: artifact "แผน Phase 2 Indicator และ AI Insight" (slug d906b3d1-d2cd-47bc-8f7a-3db88f20b733). Phase 1: `docs/PLAN.md`.
+Status: B8 done, released as v0.1.1 (14 Dec 2026). B9 done (14 Dec 2026, no release needed). B10 done (15 Dec 2026). B11 done (15 Dec 2026, not released yet). B12 done (16 Dec 2026, PR #21, #22, not released yet). Next: B13. Open questions at the end. Source: artifact "แผน Phase 2 Indicator และ AI Insight" (slug d906b3d1-d2cd-47bc-8f7a-3db88f20b733). Phase 1: `docs/PLAN.md`.
 Sizes: S = 0.5–1 day, M = 2–3 days, L = 4–5 days.
 
 ## Order
@@ -134,7 +134,7 @@ Changed from the artifact draft, and why:
 - VWAP on 1D only. It restarts every day, so on daily bars it is just (H+L+C)/3 and means nothing. 1H has no indicators. The FE session agrees.
 - `volume` → `volumeAvg20`: volume itself is already in candles.
 
-## B12 Signals · `todo`
+## B12 Signals · `done`
 
 - [x] B12.1 **Rule table gate** (approved by Joey, 16 Dec 2026). The label is a chart signal ("สัญญาณจากกราฟ"): indicators only, no news.
 
@@ -150,11 +150,11 @@ Changed from the artifact draft, and why:
   Score −100…+100. Label: ≥ +40 `ADD`, ≤ −40 `CAUTION`, otherwise `HOLD`. Stop-loss = last close − 2 × ATR 14.
   Trial on 12 real stocks to 11 Dec 2026: daily label changes about 16 times a year, monthly about 5. The first draft (15–20 points each, cut at ±30) changed 34 times a year; a 5-day average did not help and would no longer add up to the reasons shown.
 - [x] B12.2 **API gate**: contract below (approved by Joey, 16 Dec 2026, with `points` per reason; labels and reason codes are Go constants and `enum`s in `openapi.yaml`). OpenSpec change `signals`
-- [ ] B12.3 `internal/signals`: finished daily bars → score, label, reasons, stop-loss. Daily from daily bars, monthly from weekly bars (current week included up to the last finished day). Only finished days count, so the signal does not move during trading
-- [ ] B12.4 Tests: each rule, score limits ±100, under 60 bars → null, same input → same output
-- [ ] B12.5 `signal` in details; then in each watchlist item (one query for the page)
-- [ ] B12.6 `openapi.yaml`, Bruno examples, specs `stocks` + `watchlist`
-- [ ] Done when: details and watchlist show the same signal for every watchlist stock; reasons match the chart lines; 20-stock watchlist load time before and after is written here and grows less than 100 ms. Measured 16 Dec 2026 (local, real data, quotes cached): 9–21 ms before, 31–64 ms after (median about 12 → 47 ms); 20 of 20 equal; reasons equal the indicators route on NVDA, META, KO
+- [x] B12.3 `internal/signals`: finished daily bars → score, label, reasons, stop-loss. Daily from daily bars, monthly from weekly bars (current week included up to the last finished day). Only finished days count, so the signal does not move during trading
+- [x] B12.4 Tests: each rule, score limits ±100, under 60 bars → null, same input → same output
+- [x] B12.5 `signal` in details; then in each watchlist item (one query for the page)
+- [x] B12.6 `openapi.yaml`, Bruno examples, specs `stocks` + `watchlist`
+- [x] Done when: details and watchlist show the same signal for every watchlist stock; reasons match the chart lines; 20-stock watchlist load time before and after is written here and grows less than 100 ms. Measured 16 Dec 2026 (local, real data, quotes cached): 9–21 ms before, 31–64 ms after (median about 12 → 47 ms); 20 of 20 equal; reasons equal the indicators route on NVDA, META, KO
 
 ```
 GET /api/v1/stocks/META      adds (real values of 11 Dec 2026 from the B12.1 trial):

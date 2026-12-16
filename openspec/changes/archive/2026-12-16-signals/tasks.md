@@ -17,4 +17,4 @@ Rule table approved on 16 Dec 2026 (B12.1); request/response agreed on 16 Dec 20
 ## 3. Check and docs
 
 - [x] 3.1 Done when (local server, real data): details and watchlist show the same signal for every watchlist stock; reasons match the chart lines on 3 stocks; 20-stock watchlist load time before and after written in `docs/PLAN-PHASE2.md`, growing less than 100 ms. `make lint test-all` passes. Result 16 Dec 2026 (local, real data to 15 Dec, 20 stocks, quotes cached): watchlist 9–21 ms before, 31–64 ms after (median about 12 → 47 ms, +35 ms); details and watchlist equal on 20 of 20; on NVDA, META and KO the price vs EMA 50, Supertrend side, RSI and ADX reasons equal the indicators route at `asOfDate` 2026-12-15
-- [ ] 3.2 Docs: B12 `done` in `docs/PLAN-PHASE2.md`, artifact endpoint drafts marked agreed and matching `openapi.yaml`, CLAUDE.md status; tell the frontend session F8 can start
+- [x] 3.2 Docs: B12 `done` in `docs/PLAN-PHASE2.md`, artifact endpoint drafts marked agreed and matching `openapi.yaml`, CLAUDE.md status; tell the frontend session F8 can start
