@@ -11,6 +11,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"stock-sense-api/internal/signals"
 	"stock-sense-api/internal/stocks"
 	"stock-sense-api/internal/store/queries"
 )
@@ -26,14 +27,15 @@ var (
 // Item is one listed stock. Active is false once sync-symbols marks the stock inactive,
 // so the client can show it as delisted and offer to remove it.
 type Item struct {
-	Symbol   string        `json:"symbol"`
-	Name     string        `json:"name"`
-	Exchange string        `json:"exchange"`
-	Type     string        `json:"type"`
-	Active   bool          `json:"active"`
-	Position int32         `json:"position"`
-	AddedAt  time.Time     `json:"addedAt"`
-	Quote    *stocks.Quote `json:"quote"` // null when inactive or without price data
+	Symbol   string         `json:"symbol"`
+	Name     string         `json:"name"`
+	Exchange string         `json:"exchange"`
+	Type     string         `json:"type"`
+	Active   bool           `json:"active"`
+	Position int32          `json:"position"`
+	AddedAt  time.Time      `json:"addedAt"`
+	Quote    *stocks.Quote  `json:"quote"`  // null when inactive or without price data
+	Signal   *signals.Brief `json:"signal"` // daily rating; null when inactive or under 60 finished days
 }
 
 // Page is one page of the list, quoted; Listing is the whole list, quoted (the reorder answer).
@@ -54,6 +56,7 @@ type Listing struct {
 // QuoteSource prices active symbols; *stocks.Service in production, a fake in tests.
 type QuoteSource interface {
 	Quotes(ctx context.Context, symbols []string) (map[string]*stocks.Quote, stocks.Source, []error, error)
+	Signals(ctx context.Context, symbols []string) (map[string]*signals.Signal, error)
 }
 
 // Database is the pool: queries plus transactions.
@@ -99,7 +102,7 @@ func (service *Service) items(ctx context.Context) ([]Item, error) {
 	return items, nil
 }
 
-// quote fills Quote on the active items.
+// quote fills Quote and Signal on the active items. Signals read the bars Quotes just refreshed.
 func (service *Service) quote(ctx context.Context, items []Item) (source stocks.Source, providerErr, err error) {
 	var symbols []string
 	for _, item := range items {
@@ -111,9 +114,14 @@ func (service *Service) quote(ctx context.Context, items []Item) (source stocks.
 	if err != nil {
 		return stocks.Source{}, nil, err
 	}
+	signalsBySymbol, err := service.quotes.Signals(ctx, symbols)
+	if err != nil {
+		return stocks.Source{}, nil, err
+	}
 	for index := range items {
 		if items[index].Active {
 			items[index].Quote = quotes[items[index].Symbol]
+			items[index].Signal = signalsBySymbol[items[index].Symbol].Brief()
 		}
 	}
 	return source, errors.Join(providerErrs...), nil

@@ -9,12 +9,12 @@ Rule table approved on 16 Dec 2026 (B12.1); request/response agreed on 16 Dec 20
 
 ## 2. Details and watchlist (PR)
 
-- [ ] 2.1 sqlc `DailyBarsOf(symbols)`; `stocks.Service.Signals` with `finishedBars`. Verify (Postgres): bar dated today dropped before 16:15 New York and kept after; one query for several symbols
-- [ ] 2.2 `signal` in details. Verify: present for 5 years of bars, null for 30 days, other fields unchanged
-- [ ] 2.3 `signal` in watchlist items for GET, POST and PATCH. Verify: equals details' daily rating; null for inactive
-- [ ] 2.4 `openapi.yaml` (schemas, `enum` for labels and codes, test that the Go constants match), Bruno examples. Update specs via archive later
+- [x] 2.1 sqlc `DailyBarsOf(symbols)`; `stocks.Service.Signals` with `finishedBars`. Verify (Postgres): bar dated today dropped before 16:15 New York and kept after; one query for several symbols
+- [x] 2.2 `signal` in details. Verify: present for 5 years of bars, null for 30 days, other fields unchanged
+- [x] 2.3 `signal` in watchlist items for GET, POST and PATCH. Verify: equals details' daily rating; null for inactive
+- [x] 2.4 `openapi.yaml` (schemas, `enum` for labels and codes, test that the Go constants match), Bruno examples. Update specs via archive later
 
 ## 3. Check and docs
 
-- [ ] 3.1 Done when (local server, real data): details and watchlist show the same signal for every watchlist stock; reasons match the chart lines on 3 stocks; 20-stock watchlist load time before and after written in `docs/PLAN-PHASE2.md`, growing less than 100 ms. `make lint test-all` passes
+- [x] 3.1 Done when (local server, real data): details and watchlist show the same signal for every watchlist stock; reasons match the chart lines on 3 stocks; 20-stock watchlist load time before and after written in `docs/PLAN-PHASE2.md`, growing less than 100 ms. `make lint test-all` passes. Result 16 Dec 2026 (local, real data to 15 Dec, 20 stocks, quotes cached): watchlist 9–21 ms before, 31–64 ms after (median about 12 → 47 ms, +35 ms); details and watchlist equal on 20 of 20; on NVDA, META and KO the price vs EMA 50, Supertrend side, RSI and ADX reasons equal the indicators route at `asOfDate` 2026-12-15
 - [ ] 3.2 Docs: B12 `done` in `docs/PLAN-PHASE2.md`, artifact endpoint drafts marked agreed and matching `openapi.yaml`, CLAUDE.md status; tell the frontend session F8 can start

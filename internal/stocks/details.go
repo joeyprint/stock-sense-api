@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"stock-sense-api/internal/provider"
+	"stock-sense-api/internal/signals"
 	"stock-sense-api/internal/store/queries"
 )
 
@@ -20,16 +21,17 @@ const providerCacheAge = 60 * time.Second
 
 // Details is everything the stock details page shows; field names are the JSON contract.
 type Details struct {
-	Symbol      string   `json:"symbol"`
-	Name        string   `json:"name"`
-	Exchange    string   `json:"exchange"`
-	Type        string   `json:"type"`
-	InWatchlist bool     `json:"inWatchlist"`
-	Profile     *Profile `json:"profile"`
-	Price       *Price   `json:"price"`
-	Changes     []Change `json:"changes"`
-	Market      *Market  `json:"market"`
-	Source      Source   `json:"source"`
+	Symbol      string          `json:"symbol"`
+	Name        string          `json:"name"`
+	Exchange    string          `json:"exchange"`
+	Type        string          `json:"type"`
+	InWatchlist bool            `json:"inWatchlist"`
+	Profile     *Profile        `json:"profile"`
+	Price       *Price          `json:"price"`
+	Changes     []Change        `json:"changes"`
+	Market      *Market         `json:"market"`
+	Signal      *signals.Signal `json:"signal"` // null under 60 finished days
+	Source      Source          `json:"source"`
 }
 
 type Profile struct {
@@ -144,6 +146,12 @@ func (service *Service) Details(ctx context.Context, symbol string) (details Det
 		details.Market = &Market{IsOpen: clock.IsOpen, NextOpen: clock.NextOpen.UTC(), NextClose: clock.NextClose.UTC()}
 	}
 	details.Source.Delayed = details.Source.Delayed || tradingActive(latest, now)
+
+	signalsBySymbol, err := service.Signals(ctx, []string{symbol})
+	if err != nil {
+		return Details{}, nil, err
+	}
+	details.Signal = signalsBySymbol[symbol]
 
 	details.Price = latestPrice(latest, closes)
 	if details.Price == nil {

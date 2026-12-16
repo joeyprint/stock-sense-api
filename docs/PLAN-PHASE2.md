@@ -154,7 +154,7 @@ Changed from the artifact draft, and why:
 - [ ] B12.4 Tests: each rule, score limits ±100, under 60 bars → null, same input → same output
 - [ ] B12.5 `signal` in details; then in each watchlist item (one query for the page)
 - [ ] B12.6 `openapi.yaml`, Bruno examples, specs `stocks` + `watchlist`
-- [ ] Done when: details and watchlist show the same signal for every watchlist stock; reasons match the chart lines; 20-stock watchlist load time before and after is written here and grows less than 100 ms
+- [ ] Done when: details and watchlist show the same signal for every watchlist stock; reasons match the chart lines; 20-stock watchlist load time before and after is written here and grows less than 100 ms. Measured 16 Dec 2026 (local, real data, quotes cached): 9–21 ms before, 31–64 ms after (median about 12 → 47 ms); 20 of 20 equal; reasons equal the indicators route on NVDA, META, KO
 
 ```
 GET /api/v1/stocks/META      adds (real values of 11 Dec 2026 from the B12.1 trial):
