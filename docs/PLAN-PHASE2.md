@@ -43,7 +43,7 @@ job     ──► stocks, insights, provider
 
 - Arrows go one way. `indicator` and `signals` import nothing above them → rules can change without touching routes.
 - `indicator` holds one catalog: id, placement, levels, compute function. New indicator = one function + one catalog row + one test; route, validation and response shape do not change.
-- Claude sits behind one small interface in the job (like `BarSource`): tests use a fake, changing model or provider touches one file.
+- The AI model sits behind one small interface in the job (like `BarSource`): tests use a fake, changing model or provider touches one file.
 - Not building: plugin system, user-defined periods, settings tables, event queue. Add when a feature needs them.
 
 ---
@@ -182,11 +182,11 @@ Changed from the artifact draft: **no `signals` table and no `compute-signals` j
 
 - [ ] B13.1 **API gate**: contract below
 - [ ] B13.2 Migration: `ai_insights` (symbol, as_of_date = primary key; model, score, label, summary, points, input_tokens, output_tokens, created_at)
-- [ ] B13.3 `provider/claude.go` with the official Go SDK: structured output, at most 5 calls at once, timeout per call. Refusal or cut-off answer = failure
-- [ ] B13.4 Prompt: only the numbers we send, Thai, no buy/sell orders. Try 10 stocks on 2 models; Joey picks on quality and real cost
+- [ ] B13.3 `provider/gemini.go` with Google's official Go SDK `google.golang.org/genai`: structured output, at most 5 calls at once, timeout per call. Blocked or cut-off answer = failure. News: Finnhub `company-news` (existing client and limiter), recent headlines and summaries per stock; the trial sets how many days and items
+- [ ] B13.4 Prompt: only the numbers and headlines we send, Thai, no buy/sell orders; says whether the news supports or goes against the chart, skips news that is not about the company. Try 10 stocks on `gemini-2.5-flash-lite`, `gemini-3.5-flash-lite`, `gemini-3.8-flash` (free tier); Joey picks on quality
 - [ ] B13.5 Job `ai-insight`, last in `worker daily`: active watchlist stocks with a signal and no row for that trading day → no repeat calls on weekends or reruns. A failure keeps the old insight and does not fail the run; more than half failing logs an error (B9 sends the email). No API key → skip with a log line
 - [ ] B13.6 `insight` in details, then `GET /api/v1/insights`
-- [ ] B13.7 Joey puts `ANTHROPIC_API_KEY` in Secret Manager **before** the deploy; only the daily job gets it, not the API
+- [ ] B13.7 Joey puts `GEMINI_API_KEY` in Secret Manager **before** the deploy; only the daily job gets it, not the API
 - [ ] B13.8 `openapi.yaml`, Bruno folder `insights/`, new spec `insights`, `.env.example`
 - [ ] Done when: after a 05:30 run every eligible watchlist stock has an insight before 06:00; first-week cost is inside the agreed budget
 
@@ -208,7 +208,9 @@ Changed from the artifact draft:
 - No `input_hash`: symbol + trading day already prevents repeat calls.
 - No `disclaimer` in the answer: fixed text, belongs in the FE.
 
-Cost for 50 stocks a day, about 1,500 tokens in and 700 out each (prices checked 14 Dec 2026, per million in/out): Opus 5.5 ($4/$20) about $1.00, Sonnet 5.5 ($2/$10) $0.50, Haiku 5.5 ($0.10/$0.50) $0.03.
+The contract above predates news; B13.1 adds the news part before any code.
+
+Model: Gemini, free tier first (Joey, 16 Dec 2026). Free tier: no cost, Google may use what we send (public news and chart numbers only), rate limits not stated on the pricing page. Paid cost if needed later, 50 stocks × about 22 trading days, about 4,000 tokens in and 600 out each (estimate; prices read 16 Dec 2026, per million in/out): `gemini-2.5-flash-lite` ($0.10/$0.40) about $0.70 a month, `gemini-3.5-flash-lite` ($0.30/$2.50) about $3, `gemini-3.8-flash` ($1.50/$7.50 from 1 Jan 2027) about $11.50.
 
 ---
 
@@ -222,7 +224,9 @@ Now (blocks B8 / B11):
 Before B12:
 4. ~~Three or four labels?~~ Three: `ADD` `HOLD` `CAUTION`; the FE shows เข้าเพิ่ม / ถือ / ระวัง (the hi-fi chip's "ควรขาย" becomes "ระวัง": a warning, not a sell order) (Joey, 15 Dec 2026)
 
-Before B13:
-5. Monthly budget for Claude? Model is picked from the 10-stock trial.
-6. Add the official Anthropic Go SDK as a dependency? (suggest yes: retries, typed errors, structured output)
-7. News in the AI insight? Joey wants to talk it through before B13 (16 Dec 2026). Today's plan sends only our numbers. Option on the table: Finnhub company headlines, summarised as "news to know", with a warning when the news disagrees with the chart; the label stays the chart signal either way.
+Decided 16 Dec 2026 (Joey):
+- 5–7. AI model: Gemini on the free tier for the trial, not Claude; Google's Go SDK; news from Finnhub `company-news`, the label stays the chart signal.
+- B14 (VWAP on 1H, raised by the FE session): talk it through after B13.
+
+Before the v0.2.0 release:
+8. Stay on Gemini's free tier in production, or pay? Decide after the trial and the first week of runs.
