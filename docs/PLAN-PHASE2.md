@@ -12,7 +12,7 @@ Sizes: S = 0.5–1 day, M = 2–3 days, L = 4–5 days.
 | 3 | B10 Indicator engine | M–L | B8 | none | Pure math, no risk to the running API |
 | 4 | B11 Indicators API | M | B10 | 1 new | FE F7 can start |
 | 5 | B12 Signals | M | B10 | 2 extended | FE F8 can start |
-| 6 | B13 AI insight | M | B12 | 2 new | FE F10 can start |
+| 6 | B13 AI insight | M–L | B12 | 3 new | FE F10 can start |
 
 Each step merges to `develop` when done and the app works after each one. Phase 2 is released once, as v0.2.0, after B13 (Joey, 15 Dec 2026); production stays on v0.1.1 until then.
 
@@ -180,38 +180,60 @@ Changed from the artifact draft: **no `signals` table and no `compute-signals` j
 
 ## B13 AI insight · `todo`
 
-- [ ] B13.1 **API gate**: contract below
-- [ ] B13.2 Migration: `ai_insights` (symbol, as_of_date = primary key; model, score, label, summary, points, input_tokens, output_tokens, created_at)
-- [ ] B13.3 `provider/gemini.go` with Google's official Go SDK `google.golang.org/genai`: structured output, at most 5 calls at once, timeout per call. Blocked or cut-off answer = failure. News: Finnhub `company-news` (existing client and limiter), recent headlines and summaries per stock; the trial sets how many days and items
-- [ ] B13.4 Prompt: only the numbers and headlines we send, Thai, no buy/sell orders; says whether the news supports or goes against the chart, skips news that is not about the company. Try 10 stocks on `gemini-2.5-flash-lite`, `gemini-3.5-flash-lite`, `gemini-3.8-flash` (free tier); Joey picks on quality
-- [ ] B13.5 Job `ai-insight`, last in `worker daily`: active watchlist stocks with a signal and no row for that trading day → no repeat calls on weekends or reruns. A failure keeps the old insight and does not fail the run; more than half failing logs an error (B9 sends the email). No API key → skip with a log line
-- [ ] B13.6 `GET /api/v1/stocks/{symbol}/insight`, then `GET /api/v1/insights`
-- [ ] B13.7 Joey puts `GEMINI_API_KEY` in Secret Manager **before** the deploy; only the daily job gets it, not the API
-- [ ] B13.8 `openapi.yaml`, Bruno folder `insights/`, new spec `insights`, `.env.example`
-- [ ] Done when: after a 05:30 run every eligible watchlist stock has an insight before 06:00; first-week cost is inside the agreed budget
+Decided with Joey 16 Dec 2026: Gemini (free tier first), news from Finnhub, the morning job writes watchlist insights, the stock page writes one on first view, the Overview list is ranked, plus one market-news insight a day.
+
+- [ ] B13.1 **API gate**: the 3 routes below
+- [ ] B13.2 Migrations: `ai_insights` (symbol + as_of_date = primary key; model, score, label, change_percent, importance, summary, points jsonb, news jsonb, input_tokens, output_tokens, created_at) and `market_insights` (as_of_date primary key; model, items jsonb, tokens, created_at)
+- [ ] B13.3 `provider/gemini.go` with Google's official Go SDK `google.golang.org/genai`: structured output, at most 5 calls at once, timeout per call. Blocked or cut-off answer = failure. News: Finnhub `company-news` and `news?category=general` through the existing client and limiter
+- [ ] B13.4 Prompts: only the numbers and headlines we send, Thai, no buy/sell orders. Stock: summary about 130–150 characters to start (Joey; tune after the trial), 2–3 points, at most 5 news items each with why it matters and its stance against the chart, `importance` HIGH / MEDIUM / LOW; skip news not about the company and gossip. Market: at most 5 market-wide items. Try 10 stocks on `gemini-3.5-flash-lite` and `gemini-3.8-flash` (`gemini-2.5-flash-lite` is closed to new users); results side by side in an artifact; Joey picks
+- [ ] B13.5 Job `ai-insight`, last in `worker daily`: active watchlist stocks with a signal and no row for that trading day, then the market insight → no repeat calls on weekends or reruns. A failure keeps the old insight and does not fail the run; more than half failing logs an error (B9 sends the email). No API key → skip with a log line
+- [ ] B13.6 `GET /api/v1/stocks/{symbol}/insight` (writes on first view when no row exists for the latest finished trading day), `GET /api/v1/insights` (ranked), `GET /api/v1/market/insight`
+- [ ] B13.7 Joey puts `GEMINI_API_KEY` in Secret Manager **before** the deploy; the job and the API both need it (the stock page writes on first view)
+- [ ] B13.8 `openapi.yaml` with enums kept equal to Go constants by a test, Bruno folders `insights/` and `market/`, new spec `insights`, `.env.example`
+- [ ] Done when: after a 05:30 run every eligible watchlist stock and the market have an insight before 06:00; a stock outside the watchlist gets one on first view; the first week stays inside the free tier
 
 ```
-GET /api/v1/stocks/NVDA/insight      own route, not a field of details (Joey, 16 Dec 2026)
-{ "data": { "asOfDate": "2026-12-11", "summary": "แนวโน้มขาขึ้นยังชัด แรงซื้อยังไม่ร้อนเกินไป",
-             "points": ["EMA 20 อยู่เหนือ EMA 50", "MACD เพิ่งตัดขึ้น"], "createdAt": "2026-12-13T22:41:00Z", "stale": false } }
-{ "data": null }      never written, or not in the watchlist; unknown stock = 404 as in details
+GET /api/v1/stocks/NVDA/insight
+{ "data": {
+    "symbol": "NVDA", "asOfDate": "2026-12-15", "createdAt": "2026-12-15T22:31:00Z", "stale": false,
+    "signal": { "score": -90, "label": "CAUTION", "previousLabel": "HOLD" },
+    "changePercent": -1.8,
+    "importance": "HIGH",
+    "summary": "กราฟยังเป็นขาลงทั้งรายวันและรายเดือน แต่ข่าวจีนเปิดทางให้ส่งออกชิปเพิ่มเป็นข่าวดีที่ขัดกับกราฟ ควรจับตาว่าราคาจะกลับขึ้นเหนือ EMA 50 ได้ไหม",
+    "points": ["ราคาอยู่ใต้ EMA 50 และ Supertrend เป็นขาลงตั้งแต่ 14 ต.ค.", "RSI 38 ยังไม่ถึงโซนขายมากเกินไป"],
+    "news": [ { "headline": "China Reportedly Says Trump Is Open To More Chip Exports", "source": "Yahoo",
+                "url": "https://…", "publishedAt": "2026-12-16T07:44:00Z",
+                "why": "ถ้าส่งออกจีนได้อีก ยอดขายส่วนที่หายไปอาจกลับมา", "stance": "AGAINST" } ] } }
+{ "data": null }   no signal yet (under 60 days), or Gemini failed and no older insight exists
+```
+- Latest finished trading day has a row → return it. No row → call Gemini now (timeout 20 s), save, return. Gemini fails → the newest older row with `stale: true`, else `null`.
+- `stale`: a newer finished trading day exists than `asOfDate`.
+- `stance` against the chart signal: `SUPPORTS` / `AGAINST` / `NEUTRAL`. `importance`: `HIGH` / `MEDIUM` / `LOW`. `previousLabel`: label of the newest earlier row, `null` if none.
+- Errors as details: 400 bad symbol, 404 unknown stock.
 
+```
 GET /api/v1/insights?page=1&pageSize=10      (paging rules = watchlist)
-{ "data": { "items": [ { "symbol": "NVDA", "name": "NVIDIA Corporation", "signal": { "score": 62, "label": "ADD" },
-                         "summary": "…", "asOfDate": "2026-12-11", "createdAt": "2026-12-13T22:41:00Z", "stale": false } ],
-            "page": 1, "pageSize": 10, "total": 12, "totalPages": 2 } }
+{ "data": { "items": [
+    { "symbol": "NVDA", "name": "NVIDIA Corporation", "asOfDate": "2026-12-15", "createdAt": "2026-12-15T22:31:00Z", "stale": false,
+      "signal": { "score": -90, "label": "CAUTION", "previousLabel": "HOLD" }, "changePercent": -1.8,
+      "importance": "HIGH", "highlights": ["LABEL_CHANGED", "HIGH_IMPORTANCE"], "summary": "…" } ],
+  "page": 1, "pageSize": 10, "total": 50, "totalPages": 5 } }
 ```
+- Active watchlist stocks with an insight (newest row each). Order: label changed from the previous row (`LABEL_CHANGED`), then `importance` HIGH (`HIGH_IMPORTANCE`), then |changePercent| ≥ 3 (`BIG_MOVE`), then |score| high to low; ties by watchlist position. `highlights` lists which rules matched, may be empty.
+- Overview shows page 1. No news here; the full insight is on the stock route. Errors: 400 for bad paging.
 
-Watchlist order; stocks without an insight or inactive are left out; `signal` is the one the text was written from. Errors: 400 for bad paging. No price: the hi-fi desktop card shows one, the FE suggests removing it from the card.
+```
+GET /api/v1/market/insight
+{ "data": { "asOfDate": "2026-12-15", "createdAt": "2026-12-15T22:31:00Z", "stale": false,
+    "items": [ { "headline": "S&P 500 posts lowest close since April", "source": "Reuters", "url": "https://…",
+                 "publishedAt": "2026-12-16T08:42:00Z", "why": "ตลาดโดยรวมยังอ่อนแรง หุ้นส่วนใหญ่ใน Watchlist จึงได้ป้ายระวัง" } ] } }
+{ "data": null }   never written
+```
+- Written only by the morning job (one Gemini call a day), at most 5 items. No errors beyond the usual 401/500.
 
-Changed from the artifact draft:
-- `date` (Bangkok day) → `asOfDate` (trading day). The draft would mark every insight stale on weekends and holidays, when nothing new exists to write about. `stale` = a newer finished trading day exists.
-- No `input_hash`: symbol + trading day already prevents repeat calls.
-- No `disclaimer` in the answer: fixed text, belongs in the FE.
+Changed from the first draft: `date` → `asOfDate` (trading day, so weekends are not stale); no `input_hash` (symbol + trading day prevents repeat calls); no `disclaimer` field (fixed text, FE); no price in `/insights` (FE suggested removing it from the card).
 
-The contract above predates news; B13.1 adds the news part before any code.
-
-Model: Gemini, free tier first (Joey, 16 Dec 2026). Free tier: no cost, Google may use what we send (public news and chart numbers only), rate limits not stated on the pricing page. Paid cost if needed later, 50 stocks × about 22 trading days, about 4,000 tokens in and 600 out each (estimate; prices read 16 Dec 2026, per million in/out): `gemini-2.5-flash-lite` ($0.10/$0.40) about $0.70 a month, `gemini-3.5-flash-lite` ($0.30/$2.50) about $3, `gemini-3.8-flash` ($1.50/$7.50 from 1 Jan 2027) about $11.50.
+Cost: free tier during the trial (Google may use what we send: public news and chart numbers). Measured 16 Dec on `gemini-3.5-flash-lite`: a stock with 30 news items 2,481 tokens in and 483 out; the market with 40 items 2,417 in and 189 out. Paid, if ever (50 stocks × 22 trading days, prices read 16 Dec 2026): `gemini-3.5-flash-lite` ($0.30/$2.50 per million) about $2.20 a month, `gemini-3.8-flash` ($1.50/$7.50 from 1 Jan 2027) about $8.
 
 ---
 
