@@ -149,7 +149,7 @@ Changed from the artifact draft, and why:
 
   Score −100…+100. Label: ≥ +40 `ADD`, ≤ −40 `CAUTION`, otherwise `HOLD`. Stop-loss = last close − 2 × ATR 14.
   Trial on 12 real stocks to 11 Dec 2026: daily label changes about 16 times a year, monthly about 5. The first draft (15–20 points each, cut at ±30) changed 34 times a year; a 5-day average did not help and would no longer add up to the reasons shown.
-- [ ] B12.2 **API gate**: contract below
+- [x] B12.2 **API gate**: contract below (approved by Joey, 16 Dec 2026, with `points` per reason; labels and reason codes are Go constants and `enum`s in `openapi.yaml`). OpenSpec change `signals`
 - [ ] B12.3 `internal/signals`: finished daily bars → score, label, reasons, stop-loss. Daily from daily bars, monthly from weekly bars (current week included up to the last finished day). Only finished days count, so the signal does not move during trading
 - [ ] B12.4 Tests: each rule, score limits ±100, under 60 bars → null, same input → same output
 - [ ] B12.5 `signal` in details; then in each watchlist item (one query for the page)
@@ -157,18 +157,24 @@ Changed from the artifact draft, and why:
 - [ ] Done when: details and watchlist show the same signal for every watchlist stock; reasons match the chart lines; 20-stock watchlist load time before and after is written here and grows less than 100 ms
 
 ```
-GET /api/v1/stocks/NVDA      adds:
+GET /api/v1/stocks/META      adds (real values of 11 Dec 2026 from the B12.1 trial):
 "signal": {
   "asOfDate": "2026-12-11",
-  "daily":   { "score": 62, "label": "ADD",  "reasons": [ { "code": "EMA20_ABOVE_EMA50", "value": null }, { "code": "MACD_CROSS_UP", "value": 2 } ] },
-  "monthly": { "score": 18, "label": "HOLD", "reasons": [ { "code": "RSI_WEEKLY_NEUTRAL", "value": 55.2 } ] },
-  "risk":    { "stopLoss": 118.42, "atr": 4.92 } }
+  "daily":   { "score": 80, "label": "ADD", "reasons": [
+               { "code": "PRICE_ABOVE_EMA50",  "value": null, "points": 10 },
+               { "code": "EMA50_ABOVE_EMA200", "value": null, "points": 25 },
+               { "code": "SUPERTREND_UP",      "value": null, "points": 25 },
+               { "code": "MACD_ABOVE_SIGNAL",  "value": null, "points": 10 },
+               { "code": "RSI_STRONG",         "value": 62.5, "points": 10 },
+               { "code": "TREND_WEAK",         "value": 16.5, "points": 0 } ] },
+  "monthly": { "score": 10, "label": "HOLD", "reasons": [ { "code": "MACD_CROSS_DOWN", "value": 5, "points": -10 }, … ] },
+  "risk":    { "stopLoss": 635.54, "atr": 25.90 } }
 
 GET /api/v1/watchlist        each item adds (also in POST and PATCH answers):
-"signal": { "asOfDate": "2026-12-11", "score": 62, "label": "ADD" }
+"signal": { "asOfDate": "2026-12-11", "score": 80, "label": "ADD" }
 ```
 
-`signal` null: under 60 finished days, or inactive. `monthly` null: under 50 weeks. `reasons[].value` (FE request) is the number the Thai text needs: the RSI value, or trading days since a cross; null when there is none. Each code's meaning is listed in `openapi.yaml`. Labels: question 4; Thai words live in the FE.
+`signal` null: under 60 finished days, or inactive. `monthly` null: under 50 weeks. 60–199 days: the EMA 50/200 rule is skipped (score within ±75). `reasons[].value` (FE request) is the number the Thai text needs: the RSI or ADX value, or bars since a MACD cross; null when there is none. `points` add up to `score`. Codes are listed in the OpenSpec change `signals` and `openapi.yaml`. Labels: question 4; Thai words live in the FE. No new errors; no `source` (our own data).
 
 Changed from the artifact draft: **no `signals` table and no `compute-signals` job.** Same bars + same rules = same result, so it is computed when read. Past signals can be recomputed from 5 years of bars at any time. A table would need syncing after every rule change or split and could disagree with the chart. Add one if the load-time check fails.
 
