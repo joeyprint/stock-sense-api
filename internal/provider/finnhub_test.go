@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestFinnhubCompanyProfile(t *testing.T) {
@@ -57,5 +58,42 @@ func TestFinnhubCompanyProfile(t *testing.T) {
 				t.Fatalf("profile = %+v", profile)
 			}
 		})
+	}
+}
+
+func TestFinnhubNews(t *testing.T) {
+	items := `[{"headline":"old","source":"Yahoo","url":"https://a","summary":"s","datetime":100},
+		{"headline":"newest","source":"Reuters","url":"https://b","summary":"s","datetime":300},
+		{"headline":"middle","source":"CNBC","url":"https://c","summary":"s","datetime":200}]`
+	fakeFinnhub := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		query := r.URL.Query()
+		switch {
+		case r.URL.Path == "/company-news" && query.Get("symbol") == "NVDA" && query.Get("from") == "2026-12-13" && query.Get("to") == "2026-12-16":
+		case r.URL.Path == "/news" && query.Get("category") == "general":
+		default:
+			t.Errorf("unexpected request %s", r.URL)
+		}
+		if r.Header.Get("X-Finnhub-Token") != "token" || query.Has("token") {
+			t.Errorf("token must be sent as a header only")
+		}
+		_, _ = w.Write([]byte(items))
+	}))
+	defer fakeFinnhub.Close()
+	client := NewFinnhub(fakeFinnhub.URL, "token")
+	from := time.Date(2026, 12, 13, 0, 0, 0, 0, time.UTC)
+
+	company, err := client.CompanyNews(context.Background(), "NVDA", from, from.AddDate(0, 0, 3), 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(company) != 2 || company[0].Headline != "newest" || company[1].Headline != "middle" || company[0].URL != "https://b" || company[0].Time != 300 {
+		t.Errorf("company news = %+v", company)
+	}
+	general, err := client.GeneralNews(context.Background(), 40)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(general) != 3 || general[2].Headline != "old" {
+		t.Errorf("general news = %+v", general)
 	}
 }

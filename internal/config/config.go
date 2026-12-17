@@ -22,6 +22,7 @@ type Config struct {
 	AlpacaTradeURL  string
 	FinnhubBaseURL  string
 	FinnhubAPIKey   string
+	GeminiAPIKey    string // empty: no AI insights are written
 
 	ShutdownTimeout time.Duration
 }
@@ -39,6 +40,7 @@ func Load() (Config, error) {
 		AlpacaTradeURL:     getEnv("ALPACA_TRADE_URL", "https://paper-api.alpaca.markets"),
 		FinnhubBaseURL:     getEnv("FINNHUB_BASE_URL", "https://finnhub.io/api/v1"),
 		FinnhubAPIKey:      os.Getenv("FINNHUB_API_KEY"),
+		GeminiAPIKey:       os.Getenv("GEMINI_API_KEY"),
 		ShutdownTimeout:    8 * time.Second, // Cloud Run kills the process 10 s after SIGTERM
 	}
 	var missing []string
