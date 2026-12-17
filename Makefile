@@ -48,7 +48,7 @@ IMAGE = $(REGION)-docker.pkg.dev/$(GCP_PROJECT)/stocksense/backend:$(shell git r
 CLOUD_RUN = --project=$(GCP_PROJECT) --region=$(REGION) --image=$(IMAGE) --quiet \
 	--service-account=stocksense-run@$(GCP_PROJECT).iam.gserviceaccount.com \
 	--set-env-vars=APP_ENV=prod \
-	--set-secrets=API_KEY=API_KEY:latest,DATABASE_URL=DATABASE_URL:latest,ALPACA_KEY_ID=ALPACA_KEY_ID:latest,ALPACA_SECRET_KEY=ALPACA_SECRET_KEY:latest,FINNHUB_API_KEY=FINNHUB_API_KEY:latest
+	--set-secrets=API_KEY=API_KEY:latest,DATABASE_URL=DATABASE_URL:latest,ALPACA_KEY_ID=ALPACA_KEY_ID:latest,ALPACA_SECRET_KEY=ALPACA_SECRET_KEY:latest,FINNHUB_API_KEY=FINNHUB_API_KEY:latest,GEMINI_API_KEY=GEMINI_API_KEY:latest
 
 deploy:  ## release the current commit to production: build, migrate, update the daily job, then the API
 	@test -n "$(GCP_PROJECT)" || { echo "set GCP_PROJECT in .env"; exit 1; }

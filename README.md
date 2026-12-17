@@ -118,6 +118,7 @@ It needs a clean git tree and `GCP_PROJECT` in `.env`. It stops at the first fai
 | Roll back the API | `gcloud run services update-traffic stocksense-api --to-revisions=<revision>=100` |
 
 - A rollback does not undo migrations, so each migration must also work with the previous version. After a rollback, traffic stays on that revision until `gcloud run services update-traffic stocksense-api --to-latest`.
+- Add a new secret (as `GEMINI_API_KEY` for v0.2.0): `printf %s "$value" | gcloud secrets create <NAME> --data-file=-`, then the `add-iam-policy-binding` line from the setup below for that name, then `make deploy`. Deploy fails while a secret in the `Makefile` is missing.
 - Change a secret: `printf %s "$value" | gcloud secrets versions add <NAME> --data-file=-`, then `make deploy`. Destroy the old version (`gcloud secrets versions destroy`); six active versions are free.
 - An email or Slack message "StockSense daily job needs attention" means the 05:30 job failed, logged a warning or an error, or could not be started (at most one message an hour). Look at its results first: the job retries once, so it may have succeeded already. If not, read the errors, fix the cause and run it again; running it twice is safe. No message comes when the scheduler is paused.
 - Check from outside with `GET /api/v1/ping` and the key. Cloud Run blocks `/healthz` from outside.
@@ -127,7 +128,7 @@ It needs a clean git tree and `GCP_PROJECT` in `.env`. It stops at the first fai
 <details>
 <summary>One-time setup of a new project</summary>
 
-Create the five secrets named in the `Makefile` first, then:
+Create the six secrets named in the `Makefile` first, then:
 
 ```sh
 P=$GCP_PROJECT; R=asia-southeast1; SA=stocksense-run@$P.iam.gserviceaccount.com
@@ -140,9 +141,9 @@ echo '[{"name":"keep-5","action":{"type":"Keep"},"mostRecentVersions":{"keepCoun
  {"name":"delete-rest","action":{"type":"Delete"},"condition":{"tagState":"any"}}]' > /tmp/cleanup.json
 gcloud artifacts repositories set-cleanup-policies stocksense --policy=/tmp/cleanup.json --location=$R --project=$P
 
-# an account that can read the five secrets and nothing else
+# an account that can read the six secrets and nothing else
 gcloud iam service-accounts create stocksense-run --project=$P
-for name in API_KEY DATABASE_URL ALPACA_KEY_ID ALPACA_SECRET_KEY FINNHUB_API_KEY; do
+for name in API_KEY DATABASE_URL ALPACA_KEY_ID ALPACA_SECRET_KEY FINNHUB_API_KEY GEMINI_API_KEY; do
   gcloud secrets add-iam-policy-binding $name --member=serviceAccount:$SA --role=roles/secretmanager.secretAccessor --project=$P
 done
 
