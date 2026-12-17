@@ -131,6 +131,8 @@ Things tests cover but real data has not shown yet. Thai times are for US winter
 | 11 | Search "nvidea" stays under 100 ms as `symbols` grows | after each `sync-symbols` growth | none | pass | 11 Dec, 13,263 symbols: first call 100 ms (cold), then 44–72 ms, NVDA first; rerun after growth |
 | 12 | `1H` candles during after-hours | 04:15–08:00, Tue–Sat | B4 round 3 (done) | todo | |
 | 13 | 20-stock watchlist page under 500 ms with a cold cache, measured from the production host (new connections are much cheaper near Alpaca than from Bangkok) | any time after deploy | B7 | pass | Accepted by Joey 14 Dec: about 700 ms is fine, the 500 ms limit no longer applies here. 13 Dec from production: 528, 532 and 773 ms on the server (0.67–1.07 s seen from Bangkok) after the 60 s cache expired, about 50 ms cached, every item quoted. 11 Dec from Bangkok: 0.31–0.33 s with open connections, about 1 s when connections had to be opened |
+| 14 | AI insights: after the 05:30 run every eligible watchlist stock and the market have one before 06:00 (B13) | 06:00, Tue–Sat, after the v0.2.0 deploy | `GEMINI_API_KEY` in Secret Manager | todo | |
+| 15 | Gemini free tier holds for a week: no 429 in the `ai-insight` logs, and the daily limit of Flash-Lite is known (B13) | first week after v0.2.0 | #14 | todo | |
 
 ## API
 

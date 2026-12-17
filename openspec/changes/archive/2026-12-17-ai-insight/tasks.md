@@ -23,4 +23,4 @@ API contract agreed on 16 Dec 2026 (B13.1, PR #25); model `gemini-3.5-flash-lite
 ## 4. Check and docs
 
 - [x] 4.1 Done when (local, real data): after `worker daily` every eligible watchlist stock and the market have an insight; a stock outside the watchlist gets one on first view; stock route answers from the table in under 100 ms. `make lint test-all` passes
-- [ ] 4.2 Docs: B13 `done` in `docs/PLAN-PHASE2.md` and the plan artifact, CLAUDE.md status; tell the frontend session F10 can start; remind Joey to add `GEMINI_API_KEY` to Secret Manager before the v0.2.0 deploy; first week inside the free tier is checked after release (live check)
+- [x] 4.2 Docs: B13 `done` in `docs/PLAN-PHASE2.md` and the plan artifact, CLAUDE.md status; tell the frontend session F10 can start; remind Joey to add `GEMINI_API_KEY` to Secret Manager before the v0.2.0 deploy; first week inside the free tier is checked after release (live check)
