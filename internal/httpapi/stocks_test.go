@@ -44,7 +44,7 @@ func (fake *fakeDetailer) Details(_ context.Context, symbol string) (stocks.Deta
 }
 
 func stocksServer(detailer *fakeDetailer, logs io.Writer) http.Handler {
-	return New(fakeDB{}, nil, detailer, nil, "", nil, slog.New(slog.NewJSONHandler(logs, nil))).Handler()
+	return New(fakeDB{}, nil, detailer, nil, nil, "", nil, slog.New(slog.NewJSONHandler(logs, nil))).Handler()
 }
 
 func TestStockDetailsResponse(t *testing.T) {
@@ -122,7 +122,7 @@ func TestStockDetailsErrors(t *testing.T) {
 func TestStocksSearchAndDetailsRoutes(t *testing.T) {
 	searcher := &fakeSearcher{}
 	detailer := &fakeDetailer{}
-	handler := New(fakeDB{}, searcher, detailer, nil, "", nil, slog.New(slog.NewTextHandler(io.Discard, nil))).Handler()
+	handler := New(fakeDB{}, searcher, detailer, nil, nil, "", nil, slog.New(slog.NewTextHandler(io.Discard, nil))).Handler()
 
 	get(handler, "/api/v1/stocks/search?query=nv", nil)
 	if searcher.gotParams.Query != "nv" || detailer.gotSymbol != "" {

@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"stock-sense-api/internal/insight"
 	"stock-sense-api/internal/signals"
 )
 
@@ -31,4 +32,21 @@ func TestSignalEnums(t *testing.T) {
 	if got := enum("SignalReasonCode"); !slices.Equal(got, codes) {
 		t.Errorf("SignalReasonCode enum %v, Go constants %v", got, codes)
 	}
+	for schema, values := range map[string][]string{
+		"InsightImportance": names(insight.Importances),
+		"InsightStance":     names(insight.Stances),
+		"InsightHighlight":  names(insight.Highlights),
+	} {
+		if got := enum(schema); !slices.Equal(got, values) {
+			t.Errorf("%s enum %v, Go constants %v", schema, got, values)
+		}
+	}
+}
+
+func names[Value ~string](values []Value) []string {
+	result := make([]string, len(values))
+	for index, value := range values {
+		result[index] = string(value)
+	}
+	return result
 }
