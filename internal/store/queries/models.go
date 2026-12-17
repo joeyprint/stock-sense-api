@@ -8,6 +8,22 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type AiInsight struct {
+	Symbol        string
+	AsOfDate      pgtype.Date
+	Model         string
+	Score         int32
+	Label         string
+	ChangePercent float64
+	Importance    string
+	Summary       string
+	Points        []byte
+	News          []byte
+	InputTokens   int32
+	OutputTokens  int32
+	CreatedAt     pgtype.Timestamptz
+}
+
 type CompanyProfile struct {
 	Symbol       string
 	Industry     pgtype.Text
@@ -28,6 +44,15 @@ type DailyBar struct {
 	Low    pgtype.Numeric
 	Close  pgtype.Numeric
 	Volume int64
+}
+
+type MarketInsight struct {
+	AsOfDate     pgtype.Date
+	Model        string
+	Items        []byte
+	InputTokens  int32
+	OutputTokens int32
+	CreatedAt    pgtype.Timestamptz
 }
 
 type Symbol struct {

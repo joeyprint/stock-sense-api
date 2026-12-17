@@ -4,9 +4,9 @@ API contract agreed on 16 Dec 2026 (B13.1, PR #25); model `gemini-3.5-flash-lite
 
 ## 1. Storage and providers (PR)
 
-- [ ] 1.1 Migration `00005_ai_insights.sql` (decision 6) and sqlc queries: insert (on conflict do nothing), get by symbol and day, newest before a day, newest per active watchlist stock with previous label, market insert and newest, newest finished bar date. Verify (Postgres): one row per stock and day; previous label correct across 3 rows
-- [ ] 1.2 `Finnhub.CompanyNews` and `Finnhub.GeneralNews` on the existing limiter. Verify (httptest): query params, newest first, at most 30 / 40, error bodies not leaked
-- [ ] 1.3 `provider.Gemini` with `google.golang.org/genai` (read the SDK docs, no guessing): JSON schema output, usage, one retry on 429/503, blocked or cut-off = error. Config `GEMINI_API_KEY`. Verify: unit test with a fake HTTP server if the SDK allows a base URL, otherwise the `Writer` fake plus one manual call
+- [x] 1.1 Migration `00005_ai_insights.sql` (decision 6) and sqlc queries: insert (on conflict do nothing), get by symbol and day, newest before a day, newest per active watchlist stock with previous label, market insert and newest, newest finished bar date. Verify (Postgres): one row per stock and day; previous label correct across 3 rows
+- [x] 1.2 `Finnhub.CompanyNews` and `Finnhub.GeneralNews` on the existing limiter. Verify (httptest): query params, newest first, at most 30 / 40, error bodies not leaked
+- [x] 1.3 `provider.Gemini` with `google.golang.org/genai` (read the SDK docs, no guessing): JSON schema output, usage, one retry on 429/503, blocked or cut-off = error. Config `GEMINI_API_KEY`. Verify: unit test with a fake HTTP server if the SDK allows a base URL, otherwise the `Writer` fake plus one manual call
 
 ## 2. Insight package and job (PR)
 
