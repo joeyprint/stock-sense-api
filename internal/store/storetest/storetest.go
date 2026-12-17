@@ -33,8 +33,13 @@ func Pool(t testing.TB) *pgxpool.Pool {
 		t.Fatalf("connect: %v", err)
 	}
 	schema := fmt.Sprintf("test_%d", time.Now().UnixNano())
-	// pg_trgm lives in public so every test schema resolves its operator classes.
-	for _, statement := range []string{"CREATE EXTENSION IF NOT EXISTS pg_trgm SCHEMA public", "CREATE SCHEMA " + schema} {
+	// pg_trgm lives in public so every test schema resolves its operator classes. go test runs packages
+	// in parallel, and two CREATE EXTENSION IF NOT EXISTS on a fresh database can still collide, so a
+	// transaction-scoped advisory lock lets one package create it at a time.
+	for _, statement := range []string{
+		"BEGIN", "SELECT pg_advisory_xact_lock(4213)", "CREATE EXTENSION IF NOT EXISTS pg_trgm SCHEMA public", "COMMIT",
+		"CREATE SCHEMA " + schema,
+	} {
 		if _, err := admin.Exec(ctx, statement); err != nil {
 			t.Fatalf("%s: %v", statement, err)
 		}
