@@ -124,15 +124,19 @@ Every call to Alpaca and Finnhub SHALL pass a token-bucket limiter per provider:
 - **THEN** the caller gets the profile after the wait, and no error is logged
 
 ### Requirement: Daily jobs command
-`go run ./cmd/worker daily` SHALL run `sync-symbols`, `update-dollar-volume` and `update-daily-bars` in that order, log each job's result, and stop with a non-zero exit at the first job that fails.
+`go run ./cmd/worker daily` SHALL run `sync-symbols`, `update-dollar-volume`, `update-daily-bars` and `ai-insight` in that order, log each job's result, and stop with a non-zero exit at the first job that fails. `ai-insight` does not fail on AI errors (see the `insights` capability), so the daily bars are never held back by the AI.
 
 #### Scenario: All jobs pass
 - **WHEN** the command runs and every job succeeds
-- **THEN** it logs three results in order and exits 0
+- **THEN** it logs four results in order and exits 0
 
 #### Scenario: A job fails
 - **WHEN** `update-dollar-volume` fails
-- **THEN** `update-daily-bars` does not run and the command exits non-zero
+- **THEN** `update-daily-bars` and `ai-insight` do not run and the command exits non-zero
+
+#### Scenario: AI down
+- **WHEN** every AI call of `ai-insight` fails
+- **THEN** the command still exits 0 and the error log triggers the email
 
 ### Requirement: Email when the daily job has a problem
 In production, the operator SHALL get an email within 10 minutes when a run of the daily job fails, when it logs a warning or an error, or when the scheduler cannot start it. There SHALL be at most one email an hour. The email address SHALL NOT be in the repository.
