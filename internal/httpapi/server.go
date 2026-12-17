@@ -22,13 +22,14 @@ type Server struct {
 	symbols   SymbolSearcher
 	stocks    StockDetailer
 	watchlist Watchlister
+	insights  InsightReader
 	apiKey    string
 	origins   []string // browser origins allowed by CORS
 	log       *slog.Logger
 }
 
-func New(db Pinger, symbols SymbolSearcher, stocks StockDetailer, watchlist Watchlister, apiKey string, allowedOrigins []string, log *slog.Logger) *Server {
-	return &Server{db: db, symbols: symbols, stocks: stocks, watchlist: watchlist, apiKey: apiKey, origins: allowedOrigins, log: log}
+func New(db Pinger, symbols SymbolSearcher, stocks StockDetailer, watchlist Watchlister, insights InsightReader, apiKey string, allowedOrigins []string, log *slog.Logger) *Server {
+	return &Server{db: db, symbols: symbols, stocks: stocks, watchlist: watchlist, insights: insights, apiKey: apiKey, origins: allowedOrigins, log: log}
 }
 
 func (server *Server) Handler() http.Handler {
@@ -46,6 +47,9 @@ func (server *Server) Handler() http.Handler {
 	api.HandleFunc("GET /api/v1/stocks/{symbol}", server.stockDetails)
 	api.HandleFunc("GET /api/v1/stocks/{symbol}/candles", server.stockCandles)
 	api.HandleFunc("GET /api/v1/stocks/{symbol}/indicators", server.stockIndicators)
+	api.HandleFunc("GET /api/v1/stocks/{symbol}/insight", server.stockInsight)
+	api.HandleFunc("GET /api/v1/insights", server.listInsights)
+	api.HandleFunc("GET /api/v1/market/insight", server.marketInsight)
 	api.HandleFunc("GET /api/v1/watchlist", server.listWatchlist)
 	api.HandleFunc("POST /api/v1/watchlist", server.addToWatchlist)
 	api.HandleFunc("DELETE /api/v1/watchlist/{symbol}", server.removeFromWatchlist)

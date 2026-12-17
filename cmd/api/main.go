@@ -14,6 +14,7 @@ import (
 
 	"stock-sense-api/internal/config"
 	"stock-sense-api/internal/httpapi"
+	"stock-sense-api/internal/insight"
 	"stock-sense-api/internal/provider"
 	"stock-sense-api/internal/stocks"
 	"stock-sense-api/internal/store"
@@ -47,13 +48,22 @@ func run(log *slog.Logger) error {
 	alpacaTrading := provider.NewAlpaca(cfg.AlpacaTradeURL, cfg.AlpacaKeyID, cfg.AlpacaSecretKey)
 	finnhub := provider.NewFinnhub(cfg.FinnhubBaseURL, cfg.FinnhubAPIKey)
 	stockDetails := stocks.NewService(db.Pool, finnhub, alpacaData, alpacaData, alpacaTrading)
+	var ai insight.Generator // stays nil without a key: stored insights are still served, none are written
+	if cfg.GeminiAPIKey != "" {
+		gemini, err := provider.NewGemini(ctx, "", cfg.GeminiAPIKey)
+		if err != nil {
+			return err
+		}
+		ai = gemini
+	}
+	insights := insight.NewService(db.Pool, ai, finnhub, stockDetails)
 
 	listener, err := net.Listen("tcp", ":"+cfg.Port)
 	if err != nil {
 		return err
 	}
 	httpServer := &http.Server{
-		Handler:           httpapi.New(db, queries.New(db.Pool), stockDetails, watchlist.NewService(db.Pool, alpacaData, stockDetails), cfg.APIKey, cfg.CORSAllowedOrigins, log).Handler(),
+		Handler:           httpapi.New(db, queries.New(db.Pool), stockDetails, watchlist.NewService(db.Pool, alpacaData, stockDetails), insights, cfg.APIKey, cfg.CORSAllowedOrigins, log).Handler(),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 	log.Info("api listening", "port", cfg.Port, "env", cfg.Env)

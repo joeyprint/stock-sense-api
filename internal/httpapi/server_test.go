@@ -20,7 +20,7 @@ type fakeDB struct{ err error }
 func (fake fakeDB) Ping(context.Context) error { return fake.err }
 
 func newTestServer(db Pinger, key string) http.Handler {
-	return New(db, nil, nil, nil, key, nil, slog.New(slog.NewTextHandler(io.Discard, nil))).Handler()
+	return New(db, nil, nil, nil, nil, key, nil, slog.New(slog.NewTextHandler(io.Discard, nil))).Handler()
 }
 
 func get(handler http.Handler, path string, headers map[string]string) *httptest.ResponseRecorder {
@@ -84,7 +84,7 @@ func TestAPIKey(t *testing.T) {
 
 func TestRequestID(t *testing.T) {
 	var logs bytes.Buffer
-	handler := New(fakeDB{}, nil, nil, nil, "", nil, slog.New(slog.NewJSONHandler(&logs, nil))).Handler()
+	handler := New(fakeDB{}, nil, nil, nil, nil, "", nil, slog.New(slog.NewJSONHandler(&logs, nil))).Handler()
 
 	testCases := []struct {
 		name     string
@@ -153,7 +153,7 @@ func TestInvalidParams(t *testing.T) {
 }
 
 func TestCORS(t *testing.T) {
-	handler := New(fakeDB{}, nil, nil, nil, "secret", []string{"http://localhost:3000"}, slog.New(slog.NewTextHandler(io.Discard, nil))).Handler()
+	handler := New(fakeDB{}, nil, nil, nil, nil, "secret", []string{"http://localhost:3000"}, slog.New(slog.NewTextHandler(io.Discard, nil))).Handler()
 	preflight := func(origin string) *httptest.ResponseRecorder {
 		request := httptest.NewRequest(http.MethodOptions, "/api/v1/watchlist", nil)
 		request.Header.Set("Origin", origin)

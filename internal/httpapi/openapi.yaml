@@ -3,7 +3,7 @@ info:
   title: stock-sense-api
   version: 0.1.0
   description: |
-    StockSense backend: US stock search, details and watchlist. Success is `{ data }`, errors are `{ error }` (see the **Error** schema). Every response carries `X-Request-Id`.
+    StockSense backend: US stock search, details, watchlist, indicators, signals and AI insights. Success is `{ data }`, errors are `{ error }` (see the **Error** schema). Every response carries `X-Request-Id`.
 
     CORS: browsers may call from the origins in `CORS_ALLOWED_ORIGINS`; those get `Access-Control-Allow-Origin` and `Access-Control-Expose-Headers: X-Request-Id`. Preflight `OPTIONS` answers 204 without checking `X-API-Key` (methods GET, POST, PATCH, DELETE, OPTIONS; headers Content-Type, X-API-Key). Other origins get no CORS headers.
 security:
@@ -17,6 +17,8 @@ tags:
     description: One stock's profile, latest price, range changes and market status
   - name: watchlist
     description: The user's list of stocks to follow, in their order
+  - name: insights
+    description: AI notes (Gemini) on the chart signal and recent news, per stock and for the market
 paths:
   /healthz:
     get:
@@ -377,6 +379,151 @@ paths:
               schema: { $ref: "#/components/schemas/Error" }
               example:
                 error: { code: SERVICE_UNAVAILABLE, message: price data is unavailable right now; try again in a minute, requestId: 3f0c9a52-6b1d-4c8e-9a41-2f8e5c7d1b90, timestamp: "2026-12-15T06:00:00Z" }
+  /api/v1/stocks/{symbol}/insight:
+    get:
+      tags: [insights]
+      summary: AI insight of one stock
+      description: |
+        A short Thai note from Gemini on the stock's chart signal and its recent Finnhub news, for the latest finished
+        trading day. Watchlist stocks get theirs from the 05:30 Bangkok job; any other stock gets one on its first view
+        of the day, which can take up to 20 seconds, so call it apart from the details and do not hold the page for it.
+        When writing fails, the newest older insight comes back with `stale: true`; `data` is null when there is none,
+        or when the stock has under 60 finished days (no signal). Score and label are the chart signal, never the AI's;
+        headlines, links and times are Finnhub's. Not investment advice; the frontend shows that text.
+      parameters:
+        - name: symbol
+          in: path
+          required: true
+          description: Ticker, any case; 1-10 characters of A-Z or `.`
+          schema: { type: string, pattern: "^[A-Za-z.]{1,10}$", example: NVDA }
+      responses:
+        "200":
+          description: The insight, or `data` null
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/RequestId" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StockInsightEnvelope" }
+              example:
+                data:
+                  symbol: NVDA
+                  asOfDate: "2026-12-15"
+                  createdAt: "2026-12-15T22:31:00Z"
+                  stale: false
+                  signal: { score: -90, label: CAUTION, previousLabel: HOLD }
+                  changePercent: -1.8
+                  importance: HIGH
+                  summary: กราฟยังเป็นขาลงทั้งรายวันและรายเดือน แต่ข่าวจีนเปิดทางให้ส่งออกชิปเพิ่มเป็นข่าวดีที่ขัดกับกราฟ ควรจับตาว่าราคาจะกลับขึ้นเหนือ EMA 50 ได้ไหม
+                  points: [ราคาอยู่ใต้ EMA 50 และ Supertrend เป็นขาลง, RSI 38 ยังไม่ถึงโซนขายมากเกินไป]
+                  news:
+                    - { headline: China Reportedly Says Trump Is Open To More Chip Exports, source: Yahoo, url: "https://finance.yahoo.com/news/example", publishedAt: "2026-12-16T07:44:00Z", why: ถ้าส่งออกจีนได้อีก ยอดขายส่วนที่หายไปอาจกลับมา, stance: AGAINST }
+        "400":
+          description: The symbol has characters other than A-Z or `.`, or is longer than 10
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/RequestId" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              example:
+                error:
+                  code: INVALID_PARAMETER
+                  message: symbol must be 1-10 characters of A-Z or .
+                  details: [{ field: symbol, reason: INVALID_FORMAT }]
+                  requestId: 3f0c9a52-6b1d-4c8e-9a41-2f8e5c7d1b90
+                  timestamp: "2026-12-16T01:00:00Z"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: No active symbol with that ticker
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/RequestId" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              example:
+                error: { code: RESOURCE_NOT_FOUND, message: no active symbol ZZZZ, requestId: 3f0c9a52-6b1d-4c8e-9a41-2f8e5c7d1b90, timestamp: "2026-12-16T01:00:00Z" }
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /api/v1/insights:
+    get:
+      tags: [insights]
+      summary: AI insights of the watchlist, most important first
+      description: |
+        The newest insight of each active watchlist stock that has one (no news; the full insight is on the stock route).
+        Order: the label changed from the previous insight (`LABEL_CHANGED`), then importance HIGH (`HIGH_IMPORTANCE`),
+        then a move of 3 % or more that day (`BIG_MOVE`), then the size of the score; ties keep the watchlist order.
+        `highlights` lists the rules each item matched, possibly none. The Overview shows page 1. Never calls the AI.
+      parameters:
+        - name: page
+          in: query
+          description: Page number, 1 or more
+          schema: { type: integer, minimum: 1, maximum: 2147483647, default: 1 }
+        - name: pageSize
+          in: query
+          description: Items per page
+          schema: { type: integer, minimum: 1, maximum: 50, default: 10 }
+      responses:
+        "200":
+          description: One page. A page past the end has `items` empty and the real `total`.
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/RequestId" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InsightPageEnvelope" }
+              example:
+                data:
+                  items:
+                    - { symbol: NVDA, name: NVIDIA Corporation, asOfDate: "2026-12-15", createdAt: "2026-12-15T22:31:00Z", stale: false, signal: { score: -90, label: CAUTION, previousLabel: HOLD }, changePercent: -1.8, importance: HIGH, highlights: [LABEL_CHANGED, HIGH_IMPORTANCE], summary: กราฟยังเป็นขาลง แต่ข่าวจีนเปิดทางส่งออกชิปเป็นข่าวดีที่ขัดกับกราฟ }
+                    - { symbol: KO, name: Coca-Cola Company, asOfDate: "2026-12-15", createdAt: "2026-12-15T22:31:00Z", stale: false, signal: { score: -30, label: HOLD, previousLabel: HOLD }, changePercent: 0.4, importance: MEDIUM, highlights: [], summary: กราฟรายวันยังทรงตัว ส่วนรายเดือนยังแข็งแรง }
+                  page: 1
+                  pageSize: 10
+                  total: 2
+                  totalPages: 1
+        "400":
+          description: Bad `page` or `pageSize`; `details` lists every one
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/RequestId" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              example:
+                error:
+                  code: INVALID_PARAMETER
+                  message: page must be 1 or more, pageSize 1-50
+                  details: [{ field: pageSize, reason: OUT_OF_RANGE }]
+                  requestId: 3f0c9a52-6b1d-4c8e-9a41-2f8e5c7d1b90
+                  timestamp: "2026-12-16T01:00:00Z"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /api/v1/market/insight:
+    get:
+      tags: [insights]
+      summary: Market-wide news of the day
+      description: |
+        At most 5 market-wide news items picked from Finnhub general news, each with a Thai `why`, written once a day by
+        the 05:30 Bangkok job. `stale` is true when a newer trading day exists. `data` is null before the first run.
+        Never calls the AI.
+      responses:
+        "200":
+          description: The newest market insight, or `data` null
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/RequestId" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MarketInsightEnvelope" }
+              example:
+                data:
+                  asOfDate: "2026-12-15"
+                  createdAt: "2026-12-15T22:31:00Z"
+                  stale: false
+                  items:
+                    - { headline: S&P 500 posts lowest close since April, source: Reuters, url: "https://www.reuters.com/markets/example", publishedAt: "2026-12-16T08:42:00Z", why: ตลาดโดยรวมยังอ่อนแรง หุ้นส่วนใหญ่ใน Watchlist จึงได้ป้ายระวัง }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalError"
   /api/v1/watchlist:
     get:
       tags: [watchlist]
@@ -857,6 +1004,108 @@ components:
       type: string
       description: "MACD_CROSS_* when MACD crossed its signal line within the last 10 bars; EMA20 codes are the monthly rating's."
       enum: [PRICE_ABOVE_EMA50, PRICE_BELOW_EMA50, EMA50_ABOVE_EMA200, EMA50_BELOW_EMA200, PRICE_ABOVE_EMA20, PRICE_BELOW_EMA20, EMA20_ABOVE_EMA50, EMA20_BELOW_EMA50, SUPERTREND_UP, SUPERTREND_DOWN, MACD_CROSS_UP, MACD_CROSS_DOWN, MACD_ABOVE_SIGNAL, MACD_BELOW_SIGNAL, RSI_HOT, RSI_STRONG, RSI_WEAK, RSI_OVERSOLD, TREND_STRONG, TREND_WEAK]
+    InsightSignal:
+      type: object
+      required: [score, label, previousLabel]
+      properties:
+        score: { type: integer, minimum: -100, maximum: 100, description: Daily signal score of `asOfDate` }
+        label: { $ref: "#/components/schemas/SignalLabel" }
+        previousLabel:
+          allOf: [{ $ref: "#/components/schemas/SignalLabel" }]
+          nullable: true
+          description: Label of the stock's insight before this one; null when there is none
+    InsightImportance:
+      type: string
+      description: "HIGH: news about the company itself that can move the price a lot (earnings, guidance, lawsuit, regulation, merger, CEO change). MEDIUM: other news about the company. LOW: nothing notable."
+      enum: [HIGH, MEDIUM, LOW]
+    InsightStance:
+      type: string
+      description: "News against the chart label: SUPPORTS when it points the same way (good news on ADD, bad news on CAUTION), AGAINST the opposite way, NEUTRAL when unclear or the label is HOLD."
+      enum: [SUPPORTS, AGAINST, NEUTRAL]
+    InsightHighlight:
+      type: string
+      description: "Ranking rule an Overview item matched: LABEL_CHANGED, HIGH_IMPORTANCE, BIG_MOVE (|changePercent| ≥ 3)."
+      enum: [LABEL_CHANGED, HIGH_IMPORTANCE, BIG_MOVE]
+    StockInsight:
+      type: object
+      nullable: true
+      required: [symbol, asOfDate, createdAt, stale, signal, changePercent, importance, summary, points, news]
+      properties:
+        symbol: { type: string }
+        asOfDate: { type: string, format: date, description: Trading day of the signal the insight was written from }
+        createdAt: { type: string, format: date-time }
+        stale: { type: boolean, description: A newer finished trading day exists; show the date }
+        signal: { $ref: "#/components/schemas/InsightSignal" }
+        changePercent: { type: number, description: "That day's close against the close before, 2 decimals" }
+        importance: { $ref: "#/components/schemas/InsightImportance" }
+        summary: { type: string, description: "Thai, about 130–150 characters" }
+        points: { type: array, items: { type: string }, description: 1–3 Thai points about the chart }
+        news:
+          type: array
+          description: At most 5 items, most important first; may be empty
+          items:
+            type: object
+            required: [headline, source, url, publishedAt, why, stance]
+            properties:
+              headline: { type: string, description: From Finnhub, in English }
+              source: { type: string }
+              url: { type: string }
+              publishedAt: { type: string, format: date-time }
+              why: { type: string, description: Thai, one sentence }
+              stance: { $ref: "#/components/schemas/InsightStance" }
+    StockInsightEnvelope:
+      type: object
+      properties:
+        data: { $ref: "#/components/schemas/StockInsight" }
+    InsightPageEnvelope:
+      type: object
+      properties:
+        data:
+          type: object
+          required: [items, page, pageSize, total, totalPages]
+          properties:
+            items:
+              type: array
+              items:
+                type: object
+                required: [symbol, name, asOfDate, createdAt, stale, signal, changePercent, importance, highlights, summary]
+                properties:
+                  symbol: { type: string }
+                  name: { type: string }
+                  asOfDate: { type: string, format: date }
+                  createdAt: { type: string, format: date-time }
+                  stale: { type: boolean }
+                  signal: { $ref: "#/components/schemas/InsightSignal" }
+                  changePercent: { type: number }
+                  importance: { $ref: "#/components/schemas/InsightImportance" }
+                  highlights: { type: array, items: { $ref: "#/components/schemas/InsightHighlight" } }
+                  summary: { type: string }
+            page: { type: integer }
+            pageSize: { type: integer }
+            total: { type: integer, description: Watchlist stocks with an insight }
+            totalPages: { type: integer }
+    MarketInsightEnvelope:
+      type: object
+      properties:
+        data:
+          type: object
+          nullable: true
+          required: [asOfDate, createdAt, stale, items]
+          properties:
+            asOfDate: { type: string, format: date }
+            createdAt: { type: string, format: date-time }
+            stale: { type: boolean }
+            items:
+              type: array
+              items:
+                type: object
+                required: [headline, source, url, publishedAt, why]
+                properties:
+                  headline: { type: string }
+                  source: { type: string }
+                  url: { type: string }
+                  publishedAt: { type: string, format: date-time }
+                  why: { type: string }
     WatchlistEnvelope:
       type: object
       properties:

@@ -17,10 +17,10 @@ API contract agreed on 16 Dec 2026 (B13.1, PR #25); model `gemini-3.5-flash-lite
 
 ## 3. Routes (PR)
 
-- [ ] 3.1 `GET /api/v1/stocks/{symbol}/insight`, `GET /api/v1/insights`, `GET /api/v1/market/insight` as agreed in PR #25 (20 s timeout for the stock write). Verify: each answer shape, null cases, 400/404, paging errors
-- [ ] 3.2 `internal/httpapi/openapi.yaml` (schemas, `enum`s, test that the Go constants match) and Bruno requests in `~/Documents/bruno/StockSense/stocks/`, `insights/` and `market/`; `.env.example` gets `GEMINI_API_KEY` with a comment
+- [x] 3.1 `GET /api/v1/stocks/{symbol}/insight`, `GET /api/v1/insights`, `GET /api/v1/market/insight` as agreed in PR #25 (20 s timeout for the stock write). Verify: each answer shape, null cases, 400/404, paging errors
+- [x] 3.2 `internal/httpapi/openapi.yaml` (schemas, `enum`s, test that the Go constants match) and Bruno requests in `~/Documents/bruno/StockSense/stocks/`, `insights/` and `market/`; `.env.example` gets `GEMINI_API_KEY` with a comment
 
 ## 4. Check and docs
 
-- [ ] 4.1 Done when (local, real data): after `worker daily` every eligible watchlist stock and the market have an insight; a stock outside the watchlist gets one on first view; stock route answers from the table in under 100 ms. `make lint test-all` passes
+- [x] 4.1 Done when (local, real data): after `worker daily` every eligible watchlist stock and the market have an insight; a stock outside the watchlist gets one on first view; stock route answers from the table in under 100 ms. `make lint test-all` passes
 - [ ] 4.2 Docs: B13 `done` in `docs/PLAN-PHASE2.md` and the plan artifact, CLAUDE.md status; tell the frontend session F10 can start; remind Joey to add `GEMINI_API_KEY` to Secret Manager before the v0.2.0 deploy; first week inside the free tier is checked after release (live check)
