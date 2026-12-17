@@ -51,3 +51,24 @@ func TestSignalsYoungListing(t *testing.T) {
 		t.Fatalf("signal = %+v err %v, want null under 60 days", details.Signal, err)
 	}
 }
+
+func TestDaySignal(t *testing.T) {
+	ctx := context.Background()
+	now := detailsNow // the 9 Dec bar is still forming, so the day is 8 Dec
+	providers := newFakeProviders()
+	providers.dailyBars.bars = weekdayBars("2021-12-09", "2026-12-09")
+	last := len(providers.dailyBars.bars) - 2 // index of 8 Dec
+	providers.dailyBars.bars[last].Close = providers.dailyBars.bars[last-1].Close * 1.03456
+	service := providers.service(t, &now)
+
+	day, found, providerErr, err := service.DaySignal(ctx, "NVDA") // refreshes: nothing stored before
+	if err != nil || providerErr != nil || !found {
+		t.Fatalf("found %v, errs %v %v", found, providerErr, err)
+	}
+	if day.Signal.AsOfDate != "2026-12-08" || day.ChangePercent != 3.46 {
+		t.Errorf("day = %s %v, want 2026-12-08 and 3.46", day.Signal.AsOfDate, day.ChangePercent)
+	}
+	if _, found, _, _ := service.DaySignal(ctx, "ZZZZ"); found {
+		t.Error("a stock without bars has no signal")
+	}
+}

@@ -10,10 +10,10 @@ API contract agreed on 16 Dec 2026 (B13.1, PR #25); model `gemini-3.5-flash-lite
 
 ## 2. Insight package and job (PR)
 
-- [ ] 2.1 `internal/insight`: constants `Importance`, `Stance`, `Highlight`; `prompt`, `check`, `rank`. Verify: ids out of range dropped; bad enum or empty summary = error; rank order for each rule and ties by watchlist position; highlights listed
-- [ ] 2.2 `Service.Write`, `Service.Stock` (stored / write / stale / nil), `WriteMarket`, `Market`, `Ranked`; `stocks.Service.DailySignal`. Verify (Postgres, fake writer): every branch of the stock flow; no AI call when a row exists; previous label filled
-- [ ] 2.3 Job `ai-insight` and fourth step of `worker daily`. Verify: skips stocks with a row; 1 failure of 20 → exit 0 and a warn; all fail → error log, exit 0; no key → warn, no calls
-- [ ] 2.4 Run the job locally on 10 real stocks: at most about 3 of 10 rated HIGH with the narrower prompt, stances correct, summaries near 130–150 characters. Results in `docs/PLAN-PHASE2.md`. Real data stays out of the repo
+- [x] 2.1 `internal/insight`: constants `Importance`, `Stance`, `Highlight`; `prompt`, `check`, `rank`. Verify: ids out of range dropped; bad enum or empty summary = error; rank order for each rule and ties by watchlist position; highlights listed
+- [x] 2.2 `Service.Write`, `Service.Stock` (stored / write / stale / nil), `WriteMarket`, `Market`, `Ranked`; `stocks.Service.DailySignal`. Verify (Postgres, fake writer): every branch of the stock flow; no AI call when a row exists; previous label filled
+- [x] 2.3 Job `ai-insight` and fourth step of `worker daily`. Verify: skips stocks with a row; 1 failure of 20 → exit 0 and a warn; all fail → error log, exit 0; no key → warn, no calls
+- [x] 2.4 Run the job locally on 10 real stocks: at most about 3 of 10 rated HIGH with the narrower prompt, stances correct, summaries near 130–150 characters. Results in `docs/PLAN-PHASE2.md`. Real data stays out of the repo. Result 17 Dec 2026: see the plan
 
 ## 3. Routes (PR)
 

@@ -14,8 +14,10 @@ import (
 	"time"
 
 	"stock-sense-api/internal/config"
+	"stock-sense-api/internal/insight"
 	"stock-sense-api/internal/job"
 	"stock-sense-api/internal/provider"
+	"stock-sense-api/internal/stocks"
 	"stock-sense-api/internal/store"
 )
 
@@ -25,6 +27,7 @@ var jobs = map[string]jobFunc{
 	"sync-symbols":         syncSymbols,
 	"update-dollar-volume": updateDollarVolume,
 	"update-daily-bars":    updateDailyBars,
+	"ai-insight":           aiInsight,
 	"daily":                daily,
 }
 
@@ -39,6 +42,7 @@ func daily(ctx context.Context, cfg config.Config, db *store.Store, log *slog.Lo
 		{"sync-symbols", syncSymbols},
 		{"update-dollar-volume", updateDollarVolume},
 		{"update-daily-bars", updateDailyBars},
+		{"ai-insight", aiInsight}, // last: it reads the bars refreshed above and never fails on AI errors
 	})
 }
 
@@ -125,4 +129,47 @@ func updateDailyBars(ctx context.Context, cfg config.Config, db *store.Store, lo
 		log.Warn("watchlist stocks still have no daily bars; the next run asks again", "symbols", result.Unfilled)
 	}
 	return nil
+}
+
+// aiInsight writes the day's AI insights of active watchlist stocks, then the market insight (B13).
+// AI and news failures are logged, never returned, so they cannot fail the daily run.
+func aiInsight(ctx context.Context, cfg config.Config, db *store.Store, log *slog.Logger) error {
+	if cfg.GeminiAPIKey == "" {
+		log.Warn("ai-insight skipped: GEMINI_API_KEY is not set")
+		return nil
+	}
+	gemini, err := provider.NewGemini(ctx, "", cfg.GeminiAPIKey)
+	if err != nil {
+		return err
+	}
+	storedSignals := stocks.NewService(db.Pool, nil, nil, nil, nil) // DaySignals reads stored bars only, no provider
+	service := insight.NewService(db.Pool, gemini, provider.NewFinnhub(cfg.FinnhubBaseURL, cfg.FinnhubAPIKey), storedSignals)
+	result, err := service.WriteWatchlist(ctx)
+	if err != nil {
+		return err
+	}
+	marketWritten, marketErr := service.WriteMarket(ctx)
+	logInsightResult(log, result, marketWritten, marketErr)
+	return nil
+}
+
+// logInsightResult logs each failure at info, since B9 emails on every warning and a busy Gemini
+// fails a stock now and then; more than half of the AI calls failing is an error, which emails.
+func logInsightResult(log *slog.Logger, result insight.JobResult, marketWritten bool, marketErr error) {
+	failed, attempted := len(result.Failures), result.Written+len(result.Failures)
+	for _, failure := range result.Failures {
+		log.Info("ai-insight stock failed; it keeps its older insight", "err", failure)
+	}
+	if marketErr != nil {
+		log.Info("ai-insight market failed; it keeps its older insight", "err", marketErr)
+		failed++
+	}
+	if marketWritten || marketErr != nil {
+		attempted++
+	}
+	if failed*2 > attempted {
+		log.Error("ai-insight: more than half of the AI calls failed", "failed", failed, "attempted", attempted)
+	}
+	log.Info("ai-insight done", "written", result.Written, "skipped", result.Skipped, "noSignal", result.NoSignal,
+		"failed", failed, "marketWritten", marketWritten)
 }
