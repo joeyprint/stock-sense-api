@@ -555,8 +555,8 @@ paths:
               example:
                 data:
                   items:
-                    - { symbol: NVDA, name: NVIDIA Corporation, exchange: NASDAQ, type: stock, active: true, position: 0, addedAt: "2026-12-10T09:12:00Z", quote: { last: 124.45, time: "2026-12-11T05:47:00Z", previousClose: 125.57, changePercent: -0.89, sparkline: [118.2, 121.5, 132.82, 125.57] }, signal: { asOfDate: "2026-12-10", score: -100, label: CAUTION } }
-                    - { symbol: SPY, name: State Street SPDR S&P 500 ETF Trust, exchange: ARCA, type: etf, active: true, position: 1, addedAt: "2026-12-10T09:15:00Z", quote: { last: 702.9, time: "2026-12-11T05:47:00Z", previousClose: 703.5, changePercent: -0.09, sparkline: [690.1, 724.75, 703.5] }, signal: { asOfDate: "2026-12-10", score: -50, label: CAUTION } }
+                    - { symbol: NVDA, name: NVIDIA Corporation, exchange: NASDAQ, type: stock, active: true, position: 0, addedAt: "2026-12-10T09:12:00Z", quote: { last: 124.45, time: "2026-12-11T05:47:00Z", previousClose: 125.57, changePercent: -0.89, sparkline: [118.2, 121.5, 132.82, 125.57], sparklineDay: [125.1, 124.8, 124.9, 124.45] }, signal: { asOfDate: "2026-12-10", score: -100, label: CAUTION } }
+                    - { symbol: SPY, name: State Street SPDR S&P 500 ETF Trust, exchange: ARCA, type: etf, active: true, position: 1, addedAt: "2026-12-10T09:15:00Z", quote: { last: 702.9, time: "2026-12-11T05:47:00Z", previousClose: 703.5, changePercent: -0.09, sparkline: [690.1, 724.75, 703.5], sparklineDay: [703.9, 703.2, 702.9] }, signal: { asOfDate: "2026-12-10", score: -50, label: CAUTION } }
                     - { symbol: GONE, name: Delisted Corp, exchange: NYSE, type: stock, active: false, position: 2, addedAt: "2026-11-02T03:00:00Z", quote: null, signal: null }
                   page: 1
                   pageSize: 10
@@ -607,7 +607,7 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/WatchlistItemEnvelope" }
               example:
-                data: { symbol: NVDA, name: NVIDIA Corporation, exchange: NASDAQ, type: stock, active: true, position: 2, addedAt: "2026-12-11T03:00:00Z", quote: { last: 124.45, time: "2026-12-11T05:47:00Z", previousClose: 125.57, changePercent: -0.89, sparkline: [118.2, 121.5, 132.82, 125.57] }, signal: { asOfDate: "2026-12-10", score: -100, label: CAUTION } }
+                data: { symbol: NVDA, name: NVIDIA Corporation, exchange: NASDAQ, type: stock, active: true, position: 2, addedAt: "2026-12-11T03:00:00Z", quote: { last: 124.45, time: "2026-12-11T05:47:00Z", previousClose: 125.57, changePercent: -0.89, sparkline: [118.2, 121.5, 132.82, 125.57], sparklineDay: [125.1, 124.8, 124.9, 124.45] }, signal: { asOfDate: "2026-12-10", score: -100, label: CAUTION } }
         "200":
           description: Already listed; the existing item
           headers:
@@ -680,8 +680,8 @@ paths:
               example:
                 data:
                   items:
-                    - { symbol: SPY, name: State Street SPDR S&P 500 ETF Trust, exchange: ARCA, type: etf, active: true, position: 0, addedAt: "2026-12-10T09:15:00Z", quote: { last: 702.9, time: "2026-12-11T05:47:00Z", previousClose: 703.5, changePercent: -0.09, sparkline: [690.1, 724.75, 703.5] }, signal: { asOfDate: "2026-12-10", score: -50, label: CAUTION } }
-                    - { symbol: NVDA, name: NVIDIA Corporation, exchange: NASDAQ, type: stock, active: true, position: 1, addedAt: "2026-12-10T09:12:00Z", quote: { last: 124.45, time: "2026-12-11T05:47:00Z", previousClose: 125.57, changePercent: -0.89, sparkline: [118.2, 121.5, 132.82, 125.57] }, signal: { asOfDate: "2026-12-10", score: -100, label: CAUTION } }
+                    - { symbol: SPY, name: State Street SPDR S&P 500 ETF Trust, exchange: ARCA, type: etf, active: true, position: 0, addedAt: "2026-12-10T09:15:00Z", quote: { last: 702.9, time: "2026-12-11T05:47:00Z", previousClose: 703.5, changePercent: -0.09, sparkline: [690.1, 724.75, 703.5], sparklineDay: [703.9, 703.2, 702.9] }, signal: { asOfDate: "2026-12-10", score: -50, label: CAUTION } }
+                    - { symbol: NVDA, name: NVIDIA Corporation, exchange: NASDAQ, type: stock, active: true, position: 1, addedAt: "2026-12-10T09:12:00Z", quote: { last: 124.45, time: "2026-12-11T05:47:00Z", previousClose: 125.57, changePercent: -0.89, sparkline: [118.2, 121.5, 132.82, 125.57], sparklineDay: [125.1, 124.8, 124.9, 124.45] }, signal: { asOfDate: "2026-12-10", score: -100, label: CAUTION } }
                   source: { provider: alpaca, asOfTime: "2026-12-11T05:47:00Z", delayed: true }
         "400":
           description: The body is not JSON, `symbols` is missing, or `symbols` does not match the watchlist
@@ -942,13 +942,21 @@ components:
           type: object
           nullable: true
           description: "Null when the stock is inactive or has no price data yet (show —). Same numbers as the details page."
-          required: [last, time, previousClose, changePercent, sparkline]
+          required: [last, time, previousClose, changePercent, sparkline, sparklineDay]
           properties:
             last: { type: number, description: "Newest SIP minute bar close (any session), or the newest stored daily close when Alpaca is down" }
             time: { type: string, format: date-time, description: Time of that price, UTC }
             previousClose: { type: number, nullable: true, description: The regular-session close the 1D change compares against }
             changePercent: { type: number, nullable: true, description: "1D change in percent (-0.89 = -0.89%); null without previousClose" }
             sparkline: { type: array, items: { type: number }, description: "Daily closes from the 1M reference close onward, oldest first (about 22 points)" }
+            sparklineDay:
+              type: array
+              items: { type: number }
+              maxItems: 78
+              description: |
+                Regular-session 5-minute closes of one trading day, oldest first: point i is the close of the bar starting at 09:30 + 5·i minutes New York, so draw it on 78 slots.
+                A slot without trades repeats the point before (the previous close for the first). While the market is open the line grows (data is 15 minutes old, the first point appears about 09:50);
+                before that and when closed it is the last trading day, full. A half day stops at 42 points. Empty when the stock had no regular-session trade that day.
         signal:
           type: object
           nullable: true

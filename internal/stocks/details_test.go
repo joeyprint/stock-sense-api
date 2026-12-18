@@ -24,6 +24,22 @@ type fakeMinuteBars struct {
 	intradayErr   error
 	intradayCalls int
 	gotStart      time.Time
+
+	fiveMinute      map[string][]provider.Bar // by symbol
+	fiveMinuteCalls int
+}
+
+func (fake *fakeMinuteBars) FiveMinuteBars(_ context.Context, symbols []string, start, end time.Time) (map[string][]provider.Bar, error) {
+	fake.fiveMinuteCalls++
+	barsBySymbol := map[string][]provider.Bar{}
+	for _, symbol := range symbols {
+		for _, bar := range fake.fiveMinute[symbol] {
+			if !bar.Time.Before(start) && !bar.Time.After(end) {
+				barsBySymbol[symbol] = append(barsBySymbol[symbol], bar)
+			}
+		}
+	}
+	return barsBySymbol, nil
 }
 
 func (fake *fakeMinuteBars) IntradayBars(_ context.Context, _ string, timeframe string, start, end time.Time) ([]provider.Bar, error) {
