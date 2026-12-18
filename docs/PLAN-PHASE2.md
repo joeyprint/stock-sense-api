@@ -1,6 +1,6 @@
 # Phase 2 backend plan: indicators, signals, AI insight
 
-Status: B8 done, released as v0.1.1 (14 Dec 2026). B9 done (14 Dec 2026, no release needed). B10 done (15 Dec 2026). B11 done (15 Dec 2026, not released yet). B12 done (16 Dec 2026, PR #21, #22, not released yet). B13 done (17 Dec 2026, PR #25–#29, not released yet; B13.7 Secret Manager and the first-week quota check wait for the v0.2.0 deploy). Next: release v0.2.0 (question 8 and the VWAP check first), then talk about B14. Open questions at the end. Source: artifact "แผน Phase 2 Indicator และ AI Insight" (slug d906b3d1-d2cd-47bc-8f7a-3db88f20b733). Phase 1: `docs/PLAN.md`.
+Status: B8 done, released as v0.1.1 (14 Dec 2026). B9 done (14 Dec 2026, no release needed). B10 done (15 Dec 2026). B11 done (15 Dec 2026, not released yet). B12 done (16 Dec 2026, PR #21, #22, not released yet). B13 done (17 Dec 2026, PR #25–#29, not released yet; B13.7 Secret Manager and the first-week quota check wait for the v0.2.0 deploy). B14 done and B15 done (18 Dec 2026, PR #32–#34, not released yet). Next: release v0.2.0 with B13–B15 (the VWAP check and Joey's Secret Manager step first). Open questions at the end. Source: artifact "แผน Phase 2 Indicator และ AI Insight" (slug d906b3d1-d2cd-47bc-8f7a-3db88f20b733). Phase 1: `docs/PLAN.md`.
 Sizes: S = 0.5–1 day, M = 2–3 days, L = 4–5 days.
 
 ## Order
@@ -237,11 +237,11 @@ Changed from the first draft: `date` → `asOfDate` (trading day, so weekends ar
 
 Cost: free tier during the trial (Google may use what we send: public news and chart numbers). Measured 16 Dec on `gemini-3.5-flash-lite`: a stock with 30 news items 2,481 tokens in and 483 out; the market with 40 items 2,417 in and 189 out. Paid, if ever (50 stocks × 22 trading days, prices read 16 Dec 2026): `gemini-3.5-flash-lite` ($0.30/$2.50 per million) about $2.20 a month, `gemini-3.8-flash` ($1.50/$7.50 from 1 Jan 2027) about $8.
 
-## B14 VWAP on 1H · `todo`
+## B14 VWAP on 1H · `done`
 
 - [x] B14.1 Request/response to Joey (API gate), draft below; approved 18 Dec 2026
 - [x] B14.2 VWAP on 1-minute bars from 04:00 New York + tests; point times equal the 1H candle times
-- [ ] B14.3 openapi.yaml, Bruno, tell the FE session
+- [x] B14.3 openapi.yaml, Bruno, tell the FE session (PR #33, 18 Dec 2026)
 
 Draft (18 Dec 2026), only what changes in B11's route:
 ```
@@ -256,11 +256,11 @@ GET /api/v1/stocks/NVDA/indicators?range=1H&indicators=vwap      today: 400 OUT_
 - A 1H candle outside 04:00–20:00 (overnight) gets `value: null`, like the 1D chart that drops those bars.
 - 1H takes only `vwap`; any other id stays 400 OUT_OF_RANGE. Rule: session indicators on 1H and 1D, the others on 1M–YTD.
 
-## B15 Watchlist day line · `todo`
+## B15 Watchlist day line · `done`
 
 - [x] B15.1 Request/response to Joey (API gate), draft below; approved 18 Dec 2026
 - [x] B15.2 One Alpaca 5-minute request for all listed stocks, cached; `quote.sparklineDay` + tests
-- [ ] B15.3 openapi.yaml, Bruno, tell the FE session (F12.1–F12.3)
+- [x] B15.3 openapi.yaml, Bruno, tell the FE session (F12.1–F12.3) (PR #34, 18 Dec 2026)
 
 Draft (18 Dec 2026, from the FE talk with Joey on 16 Dec):
 ```
