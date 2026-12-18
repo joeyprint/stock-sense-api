@@ -229,6 +229,9 @@ func TestStockIndicators(t *testing.T) {
 	if recorder := get(stocksServer(detailer, io.Discard), "/api/v1/stocks/NVDA/indicators?range=1D&indicators=vwap", nil); recorder.Code != http.StatusOK {
 		t.Fatalf("vwap on 1D: %d %s", recorder.Code, recorder.Body)
 	}
+	if recorder := get(stocksServer(detailer, io.Discard), "/api/v1/stocks/NVDA/indicators?range=1H&indicators=vwap", nil); recorder.Code != http.StatusOK {
+		t.Fatalf("vwap on 1H: %d %s", recorder.Code, recorder.Body)
+	}
 }
 
 func TestStockIndicatorsErrors(t *testing.T) {
@@ -239,11 +242,12 @@ func TestStockIndicatorsErrors(t *testing.T) {
 	}{
 		{"/api/v1/stocks/NVDA/indicators?indicators=rsi14", []FieldError{{"range", ReasonRequired}}, "range must be one of"},
 		{"/api/v1/stocks/NVDA/indicators?range=1Y", []FieldError{{"indicators", ReasonRequired}}, "indicators is required"},
-		{"/api/v1/stocks/NVDA/indicators?range=1H&indicators=rsi14", []FieldError{{"range", ReasonOutOfRange}}, "1D, 1M, 6M, 1Y, YTD"},
+		{"/api/v1/stocks/NVDA/indicators?range=1H&indicators=rsi14", []FieldError{{"indicators", ReasonOutOfRange}}, "rsi14 is not available on range 1H"},
+		{"/api/v1/stocks/NVDA/indicators?range=5Y&indicators=rsi14", []FieldError{{"range", ReasonOutOfRange}}, "1H, 1D, 1M, 6M, 1Y, YTD"},
 		{"/api/v1/stocks/NVDA/indicators?range=1Y&indicators=rsi14,sma7", []FieldError{{"indicators", ReasonOutOfRange}}, `unknown indicator \"sma7\"`},
 		{"/api/v1/stocks/NVDA/indicators?range=1Y&indicators=rsi14,rsi14", []FieldError{{"indicators", ReasonOutOfRange}}, "rsi14 is listed twice"},
 		{"/api/v1/stocks/NVDA/indicators?range=1Y&indicators=vwap", []FieldError{{"indicators", ReasonOutOfRange}}, "vwap is not available on range 1Y"},
-		{"/api/v1/stocks/NVDA/indicators?range=1D&indicators=rsi14", []FieldError{{"indicators", ReasonOutOfRange}}, "1D: vwap;"},
+		{"/api/v1/stocks/NVDA/indicators?range=1D&indicators=rsi14", []FieldError{{"indicators", ReasonOutOfRange}}, "1H, 1D: vwap;"},
 		{"/api/v1/stocks/NVDA/indicators?range=1Y&indicators=rsi14,", []FieldError{{"indicators", ReasonOutOfRange}}, `unknown indicator \"\"`},
 		{"/api/v1/stocks/NV$A/indicators?range=5Y", []FieldError{{"symbol", ReasonInvalidFormat}, {"range", ReasonOutOfRange}, {"indicators", ReasonRequired}}, "symbol must be"},
 	} {

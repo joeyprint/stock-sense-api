@@ -239,8 +239,8 @@ Cost: free tier during the trial (Google may use what we send: public news and c
 
 ## B14 VWAP on 1H · `todo`
 
-- [ ] B14.1 Request/response to Joey (API gate), draft below
-- [ ] B14.2 VWAP on 1-minute bars from 04:00 New York + tests; point times equal the 1H candle times
+- [x] B14.1 Request/response to Joey (API gate), draft below; approved 18 Dec 2026
+- [x] B14.2 VWAP on 1-minute bars from 04:00 New York + tests; point times equal the 1H candle times
 - [ ] B14.3 openapi.yaml, Bruno, tell the FE session
 
 Draft (18 Dec 2026), only what changes in B11's route:

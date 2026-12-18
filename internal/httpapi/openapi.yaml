@@ -304,15 +304,16 @@ paths:
         - name: range
           in: query
           required: true
-          description: Chart range, exact case. `1H` has no indicators
-          schema: { type: string, enum: [1D, 1M, 6M, 1Y, YTD], example: 1Y }
+          description: Chart range, exact case
+          schema: { type: string, enum: [1H, 1D, 1M, 6M, 1Y, YTD], example: 1Y }
         - name: indicators
           in: query
           required: true
           description: |
             Comma-separated indicator ids, each once, answered in this order.
             `1M`, `6M`, `1Y`, `YTD`: `ema20`, `ema50`, `ema200`, `supertrend` (10, 3), `bb20` (20, 2) drawn on the price;
-            `rsi14`, `macd` (12, 26, 9), `adx14`, `atr14`, `volumeAvg20` in a panel below. `1D`: `vwap` only.
+            `rsi14`, `macd` (12, 26, 9), `adx14`, `atr14`, `volumeAvg20` in a panel below. `1H`, `1D`: `vwap` only,
+            the session VWAP from 04:00 New York (on `1H` from 1-minute bars, so it continues the `1D` line; a `1H` candle outside 04:00–20:00 is null).
           schema: { type: string, example: "ema20,rsi14,macd" }
       responses:
         "200":
@@ -892,7 +893,7 @@ components:
           properties:
             symbol: { type: string, example: NVDA }
             range: { type: string, enum: [1D, 1M, 6M, 1Y, YTD] }
-            intervalMinutes: { type: integer, enum: [5, 1440], description: "Minutes per bar: 5 for 1D, 1440 for one trading day (1M-YTD)" }
+            intervalMinutes: { type: integer, enum: [1, 5, 1440], description: "Minutes per bar: 1 for 1H, 5 for 1D, 1440 for one trading day (1M-YTD)" }
             indicators:
               type: array
               description: In the order asked

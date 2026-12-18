@@ -162,3 +162,39 @@ func TestIndicatorsOneDay(t *testing.T) {
 		t.Fatalf("unknown symbol: err %v, want ErrSymbolNotFound", err)
 	}
 }
+
+func TestIndicatorsOneHour(t *testing.T) {
+	ctx := context.Background()
+	now := detailsNow
+	providers := newFakeProviders()
+	minutes := barsEvery(time.Minute, newYorkTime("2026-12-08 04:00"), newYorkTime("2026-12-08 20:30")) // 04:00 to 20:29
+	for index := range minutes {
+		price := 100 + float64(index%10) // averages 104.5 over whole tens
+		if index >= 930 {                // the 1H window starts at 19:30
+			price = 200
+		}
+		minutes[index].Open, minutes[index].High, minutes[index].Low, minutes[index].Close, minutes[index].Volume = price, price, price, price, 100
+	}
+	providers.minuteBars.intraday = map[string][]provider.Bar{"1Min": minutes}
+	providers.minuteBars.bar, providers.minuteBars.found = minutes[len(minutes)-1], true
+	service := providers.service(t, &now)
+
+	got, _, err := service.Indicators(ctx, "NVDA", "1H", []string{"vwap"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	points := got.Indicators[0].Lines[0].Points
+	if got.IntervalMinutes != 1 || len(points) != 60 || points[0].Time != newYorkTime("2026-12-08 19:30").Unix() {
+		t.Fatalf("interval %d, %d points, first at %d", got.IntervalMinutes, len(points), points[0].Time)
+	}
+	if !providers.minuteBars.gotStart.Equal(newYorkTime("2026-12-08 04:00")) {
+		t.Fatalf("session fetched from %v, want 04:00 New York", providers.minuteBars.gotStart)
+	}
+	// Equal volume: VWAP is the average close since 04:00 (930 bars at 104.5 on average, 30 at 200), not 200 from the left edge.
+	if last := points[29]; last.Value == nil || *last.Value != (930*104.5+30*200)/960 {
+		t.Fatalf("vwap at 19:59 %v, want %v", last.Value, (930*104.5+30*200)/960)
+	}
+	if points[30].Value != nil || points[59].Value != nil {
+		t.Fatal("candles from 20:00 should be null")
+	}
+}
