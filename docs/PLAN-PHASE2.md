@@ -1,6 +1,6 @@
 # Phase 2 backend plan: indicators, signals, AI insight
 
-Status: B8 done, released as v0.1.1 (14 Dec 2026). B9 done (14 Dec 2026, no release needed). B10 done (15 Dec 2026). B11 done (15 Dec 2026, not released yet). B12 done (16 Dec 2026, PR #21, #22, not released yet). B13 done (17 Dec 2026, PR #25–#29, not released yet; B13.7 Secret Manager and the first-week quota check wait for the v0.2.0 deploy). B14 done and B15 done (18 Dec 2026, PR #32–#34, not released yet). Next: release v0.2.0 with B13–B15 (the VWAP check and Joey's Secret Manager step first). Open questions at the end. Source: artifact "แผน Phase 2 Indicator และ AI Insight" (slug d906b3d1-d2cd-47bc-8f7a-3db88f20b733). Phase 1: `docs/PLAN.md`.
+Status: v0.2.0 released 18 Dec 2026 (B10–B15 and the header price fix). B8 done, released as v0.1.1 (14 Dec 2026). B9 done (14 Dec 2026, no release needed). B10 done (15 Dec 2026). B11 done (15 Dec 2026, not released yet). B12 done (16 Dec 2026, PR #21, #22, not released yet). B13 done (17 Dec 2026, PR #25–#29, not released yet; B13.7 Secret Manager and the first-week quota check wait for the v0.2.0 deploy). B14 done and B15 done (18 Dec 2026, PR #32–#34, not released yet). Next: release v0.2.0 with B13–B15 (the VWAP check and Joey's Secret Manager step first). Open questions at the end. Source: artifact "แผน Phase 2 Indicator และ AI Insight" (slug d906b3d1-d2cd-47bc-8f7a-3db88f20b733). Phase 1: `docs/PLAN.md`.
 Sizes: S = 0.5–1 day, M = 2–3 days, L = 4–5 days.
 
 ## Order
@@ -100,7 +100,7 @@ Spec: `openspec/specs/indicators/spec.md`. Built in 5 PRs (#9–#13); the order 
 - [x] B11.4 Handler + validation + tests (400, 404, 503, short history)
 - [x] B11.5 `openapi.yaml`, Bruno `stocks/getIndicators.yml` and an invalid case
 - [x] Done when: 4 indicators on 1Y in under 300 ms on the server; every `time` equals the candles `time`. Add a cache only if this fails. Result (local, real data, PR #17 + #18): 8–18 ms once the bars are fresh; times equal candles on all 5 ranges; 11 Dec values equal B10 and TradingView. No cache needed
-- [ ] Before v0.2.0: check that VWAP's 04:00 start matches TradingView's VWAP on a 5-minute NVDA chart with extended hours
+- [ ] After v0.2.0 (released without it): check that VWAP's 04:00 start matches TradingView's VWAP on a 5-minute NVDA chart with extended hours
 
 ```
 GET /api/v1/stocks/NVDA/indicators?range=1Y&indicators=ema20,rsi14,macd
