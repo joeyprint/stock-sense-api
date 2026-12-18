@@ -81,8 +81,8 @@ func (server *Server) stockCandles(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// indicatorRanges are the chart ranges that have indicators: 1H has none.
-var indicatorRanges = []string{"1D", "1M", "6M", "1Y", "YTD"}
+// indicatorRanges are the chart ranges that have indicators: all of them.
+var indicatorRanges = []string{"1H", "1D", "1M", "6M", "1Y", "YTD"}
 
 func (server *Server) stockIndicators(w http.ResponseWriter, r *http.Request) {
 	symbol := strings.ToUpper(r.PathValue("symbol"))
@@ -131,7 +131,7 @@ func (server *Server) stockIndicators(w http.ResponseWriter, r *http.Request) {
 }
 
 // wrongIndicators says which ids are unknown, listed twice or not available on the range, and what is
-// available; "" when every id is fine. 1D takes the session indicators (VWAP), the daily ranges the rest.
+// available; "" when every id is fine. 1H and 1D take the session indicators (VWAP), the daily ranges the rest.
 func wrongIndicators(ids []string, rangeName string, rangeKnown bool) string {
 	var problems []string
 	seen := map[string]bool{}
@@ -142,7 +142,7 @@ func wrongIndicators(ids []string, rangeName string, rangeKnown bool) string {
 			problems = append(problems, fmt.Sprintf("unknown indicator %q", id))
 		case seen[id]:
 			problems = append(problems, id+" is listed twice")
-		case rangeKnown && entry.Session != (rangeName == "1D"):
+		case rangeKnown && entry.Session != (rangeName == "1H" || rangeName == "1D"):
 			problems = append(problems, id+" is not available on range "+rangeName)
 		}
 		seen[id] = true
@@ -158,5 +158,5 @@ func wrongIndicators(ids []string, rangeName string, rangeKnown bool) string {
 			daily = append(daily, entry.ID)
 		}
 	}
-	return strings.Join(problems, "; ") + " (1D: " + strings.Join(session, ", ") + "; 1M, 6M, 1Y, YTD: " + strings.Join(daily, ", ") + ")"
+	return strings.Join(problems, "; ") + " (1H, 1D: " + strings.Join(session, ", ") + "; 1M, 6M, 1Y, YTD: " + strings.Join(daily, ", ") + ")"
 }

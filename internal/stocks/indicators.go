@@ -40,16 +40,20 @@ type Point struct {
 }
 
 // Indicators computes the given indicators at the times of the range's candles. The caller has checked
-// that every id exists and suits the range: 1D takes only Session indicators, 1M–YTD only the others.
+// that every id exists and suits the range: 1H and 1D take only Session indicators, 1M–YTD only the others.
 // Errors are those of Candles.
 func (service *Service) Indicators(ctx context.Context, symbol, rangeName string, ids []string) (Indicators, []error, error) {
 	candles, providerErrs, err := service.Candles(ctx, symbol, rangeName)
 	if err != nil {
 		return Indicators{}, providerErrs, err
 	}
-	history, err := service.indicatorHistory(ctx, symbol, rangeName, candles.Bars)
+	history, historyErr, err := service.indicatorHistory(ctx, symbol, rangeName, candles.Bars)
+	providerErrs = appendErr(providerErrs, historyErr)
 	if err != nil {
 		return Indicators{}, providerErrs, err
+	}
+	if historyErr != nil {
+		candles.Source.Delayed = true
 	}
 	position := make(map[int64]int, len(history))
 	for index, bar := range history {
@@ -85,23 +89,66 @@ func (service *Service) Indicators(ctx context.Context, symbol, rangeName string
 }
 
 // indicatorHistory is what the math runs on: the 1D candles themselves (VWAP restarts every session),
-// or every stored daily bar, so a short range still gets long averages.
-func (service *Service) indicatorHistory(ctx context.Context, symbol, rangeName string, candles []Candle) ([]indicator.Bar, error) {
-	if rangeName == "1D" {
-		history := make([]indicator.Bar, len(candles))
-		for index, candle := range candles {
-			history[index] = indicator.Bar{Time: time.Unix(candle.Time, 0), Open: candle.Open, High: candle.High,
-				Low: candle.Low, Close: candle.Close, Volume: float64(candle.Volume)}
-		}
-		return history, nil
+// the session's 1-minute bars for 1H, or every stored daily bar, so a short range still gets long averages.
+// providerErr is an Alpaca failure covered by an earlier copy; err is ErrCandlesUnavailable or a database failure.
+func (service *Service) indicatorHistory(ctx context.Context, symbol, rangeName string, candles []Candle) (history []indicator.Bar, providerErr, err error) {
+	switch rangeName {
+	case "1D":
+		return candleBars(candles), nil, nil
+	case "1H":
+		return service.sessionHistory(ctx, symbol, candles)
 	}
 	stored, err := queries.New(service.db).DailyBarsSince(ctx, queries.DailyBarsSinceParams{Symbol: symbol, Since: pgtype.Date{Valid: true}})
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	history := make([]indicator.Bar, len(stored))
+	history = make([]indicator.Bar, len(stored))
 	for index, bar := range stored {
 		history[index] = indicator.Bar{Time: bar.Date.Time, Open: bar.Open, High: bar.High, Low: bar.Low, Close: bar.Close, Volume: float64(bar.Volume)}
 	}
-	return history, nil
+	return history, nil, nil
+}
+
+// sessionHistory is the 1H history: the 1-minute bars from 04:00 New York to the newest 1H candle
+// between 04:00 and 20:00, so VWAP continues the 1D line. Candles outside that session stay null.
+func (service *Service) sessionHistory(ctx context.Context, symbol string, candles []Candle) (history []indicator.Bar, providerErr, err error) {
+	newest := time.Time{}
+	for _, candle := range candles {
+		if local := time.Unix(candle.Time, 0).In(newYork); local.Hour() >= 4 && local.Hour() < 20 {
+			newest = local
+		}
+	}
+	if newest.IsZero() {
+		return nil, nil, nil
+	}
+	key := symbol + "|1H session"
+	now := service.now()
+	// The 1H candles have their own cache: a copy that stops before the newest candle is too old.
+	if cached, found := service.intraday.get(key, now); found && len(cached.Bars) > 0 && cached.Bars[len(cached.Bars)-1].Time >= newest.Unix() {
+		return candleBars(cached.Bars), nil, nil
+	}
+	start := time.Date(newest.Year(), newest.Month(), newest.Day(), 4, 0, 0, 0, newYork)
+	bars, fetchErr := service.minuteBars.IntradayBars(ctx, symbol, "1Min", start, newest)
+	if fetchErr != nil {
+		stale, found := service.intraday.last(key)
+		if !found {
+			return nil, fetchErr, ErrCandlesUnavailable
+		}
+		return candleBars(stale.Bars), fetchErr, nil
+	}
+	session := Candles{Bars: make([]Candle, 0, len(bars))}
+	for _, bar := range bars {
+		session.Bars = append(session.Bars, Candle{Time: bar.Time.Unix(), Open: bar.Open, High: bar.High, Low: bar.Low, Close: bar.Close, Volume: int64(bar.Volume)})
+	}
+	service.intraday.put(key, session, now)
+	return candleBars(session.Bars), nil, nil
+}
+
+func candleBars(candles []Candle) []indicator.Bar {
+	history := make([]indicator.Bar, len(candles))
+	for index, candle := range candles {
+		history[index] = indicator.Bar{Time: time.Unix(candle.Time, 0), Open: candle.Open, High: candle.High,
+			Low: candle.Low, Close: candle.Close, Volume: float64(candle.Volume)}
+	}
+	return history
 }
