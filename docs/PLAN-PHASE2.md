@@ -13,8 +13,10 @@ Sizes: S = 0.5–1 day, M = 2–3 days, L = 4–5 days.
 | 4 | B11 Indicators API | M | B10 | 1 new | FE F7 can start |
 | 5 | B12 Signals | M | B10 | 2 extended | FE F8 can start |
 | 6 | B13 AI insight | M–L | B12 | 3 new | FE F10 can start |
+| 7 | B14 VWAP on 1H | S | B11 | 1 extended | FE chart 1H gets VWAP |
+| 8 | B15 Watchlist day line | S | – | 3 extended | FE F12 can start |
 
-Each step merges to `develop` when done and the app works after each one. Phase 2 is released once, as v0.2.0, after B13 (Joey, 15 Dec 2026); production stays on v0.1.1 until then.
+Each step merges to `develop` when done and the app works after each one. Phase 2 is released once, as v0.2.0, after B13 (Joey, 15 Dec 2026); production stays on v0.1.1 until then. Moved 18 Dec 2026 (Joey, through the FE session): v0.2.0 waits for B14 and B15 and ships B13–B15 together.
 
 ## How each step runs (same as Phase 1)
 
@@ -234,6 +236,46 @@ GET /api/v1/market/insight
 Changed from the first draft: `date` → `asOfDate` (trading day, so weekends are not stale); no `input_hash` (symbol + trading day prevents repeat calls); no `disclaimer` field (fixed text, FE); no price in `/insights` (FE suggested removing it from the card).
 
 Cost: free tier during the trial (Google may use what we send: public news and chart numbers). Measured 16 Dec on `gemini-3.5-flash-lite`: a stock with 30 news items 2,481 tokens in and 483 out; the market with 40 items 2,417 in and 189 out. Paid, if ever (50 stocks × 22 trading days, prices read 16 Dec 2026): `gemini-3.5-flash-lite` ($0.30/$2.50 per million) about $2.20 a month, `gemini-3.8-flash` ($1.50/$7.50 from 1 Jan 2027) about $8.
+
+## B14 VWAP on 1H · `todo`
+
+- [ ] B14.1 Request/response to Joey (API gate), draft below
+- [ ] B14.2 VWAP on 1-minute bars from 04:00 New York + tests; point times equal the 1H candle times
+- [ ] B14.3 openapi.yaml, Bruno, tell the FE session
+
+Draft (18 Dec 2026), only what changes in B11's route:
+```
+GET /api/v1/stocks/NVDA/indicators?range=1H&indicators=vwap      today: 400 OUT_OF_RANGE
+{ "data": { "symbol": "NVDA", "range": "1H", "intervalMinutes": 1,
+    "indicators": [ { "id": "vwap", "placement": "overlay", "levels": [], "zone": null,
+        "lines": [ { "name": "vwap", "points": [ { "time": 1797537600, "value": 176.42 }, … one per 1H candle ] } ] } ],
+    "source": { "provider": "alpaca", "asOfTime": "2026-12-17T20:58:00Z", "delayed": false } } }
+```
+- Same session VWAP as 1D, from 04:00 New York: the 1H line continues the 1D line, it does not restart at the left edge of the chart.
+- Computed on 1-minute bars from 04:00 (at most 960, one Alpaca request), kept with the 1H candles for a minute.
+- A 1H candle outside 04:00–20:00 (overnight) gets `value: null`, like the 1D chart that drops those bars.
+- 1H takes only `vwap`; any other id stays 400 OUT_OF_RANGE. Rule: session indicators on 1H and 1D, the others on 1M–YTD.
+
+## B15 Watchlist day line · `todo`
+
+- [ ] B15.1 Request/response to Joey (API gate), draft below
+- [ ] B15.2 One Alpaca 5-minute request for all listed stocks, cached; `quote.sparklineDay` + tests
+- [ ] B15.3 openapi.yaml, Bruno, tell the FE session (F12.1–F12.3)
+
+Draft (18 Dec 2026, from the FE talk with Joey on 16 Dec):
+```
+GET /api/v1/watchlist        also POST /api/v1/watchlist and PATCH /api/v1/watchlist/order
+"quote": { "last": 176.1, "time": "…", "previousClose": 174.8, "changePercent": 0.74,
+           "sparkline": [ … 1M daily closes, unchanged … ],
+           "sparklineDay": [ 175.02, 175.4, 175.38, … ] }      0–78 numbers, oldest first
+```
+- Point i is the close of the 5-minute bar that starts at 09:30 + 5·i minutes New York. Regular session only, no pre-market or after-hours (Joey).
+- A 5-minute slot without trades repeats the point before it; a first slot without trades uses `previousClose`. So the index is always the time.
+- Full day 78 points. While the market is open the line grows from the left (data is 15 minutes old, so the first point appears about 09:50). Before that, and when closed, it is the last trading day, full.
+- Half days stop at 42 points (13:00). A stock with no regular-session trade that day: `[]`.
+- `quote: null` stays as today; `sparkline` (1M) is unchanged.
+
+Cost, measured 18 Dec from Bangkok: one Alpaca 5-minute request for 20 stocks and a full day takes 1.3–1.8 s (a 1-stock request takes 0.7–1.0 s). Kept in memory per stock: today's line for a minute, a finished day until the next session. So the first `/watchlist` of each minute while the market is open is slower, by about 0.3–0.8 s if the request runs alongside the other Alpaca calls (the plan), up to 1.5 s if not; the other calls stay at today's ~47 ms.
 
 ---
 
