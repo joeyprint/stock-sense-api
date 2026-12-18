@@ -122,9 +122,11 @@ paths:
       tags: [stocks]
       summary: Stock details in one call
       description: |
-        Profile from Finnhub (reused 7 days; `null` when Finnhub has none, e.g. ETFs), latest price from the newest
-        Alpaca SIP 1-minute bar at least 15 minutes old in any session (pre-market, regular, after-hours, overnight),
-        % change per range from stored daily closes, and the Alpaca market clock. Price and clock are reused 60 s.
+        Profile from Finnhub (reused 7 days; `null` when Finnhub has none, e.g. ETFs), the header price, % change per range
+        from stored daily closes, and the Alpaca market clock. Price and clock are reused 60 s.
+        The header price follows the regular session, like the Dime app: from 09:30 to 16:00 New York the newest Alpaca SIP
+        1-minute bar at least 15 minutes old; from the close until the next open the day's official close, and the newest
+        pre-market or after-hours trade (04:00–20:00, overnight trades are not shown) goes in `price.extended`.
         The first call for a symbol stores 5 years of daily bars, so it can take a second or two.
         A provider failure never fails the call: stored data is served and `source.delayed` is true.
         `signal` is a chart signal from fixed indicator rules on finished daily bars (no news); see the `Signal` schema.
@@ -150,13 +152,13 @@ paths:
                   type: stock
                   inWatchlist: false
                   profile: { industry: Semiconductors, logoUrl: "https://static2.finnhub.io/file/publicdatany/finnhubimage/stock_logo/942959144056.png", website: "https://www.nvidia.com", marketCap: 3129625883232, ipoDate: "1999-01-22", asOfTime: "2026-12-09T06:00:00Z" }
-                  price: { last: 128.26, time: "2026-12-09T05:40:00Z", previousClose: 129.86 }
+                  price: { last: 129.86, time: "2026-12-08T21:00:00Z", previousClose: 130.87, extended: { session: AFTER_HOURS, last: 128.26, time: "2026-12-09T00:59:00Z", change: -1.6, changePercent: -1.23 } }
                   changes:
-                    - { range: 1D, amount: -1.6, percent: -1.23 }
-                    - { range: 1M, amount: 8.26, percent: 6.88 }
-                    - { range: 6M, amount: 28.26, percent: 28.26 }
-                    - { range: 1Y, amount: 48.26, percent: 60.32 }
-                    - { range: YTD, amount: 38.26, percent: 42.51 }
+                    - { range: 1D, amount: -1.01, percent: -0.77 }
+                    - { range: 1M, amount: 9.86, percent: 8.22 }
+                    - { range: 6M, amount: 29.86, percent: 29.86 }
+                    - { range: 1Y, amount: 49.86, percent: 62.33 }
+                    - { range: YTD, amount: 39.86, percent: 44.29 }
                   market: { isOpen: false, nextOpen: "2026-12-09T14:30:00Z", nextClose: "2026-12-09T21:00:00Z" }
                   signal:
                     asOfDate: "2026-12-08"
@@ -215,7 +217,7 @@ paths:
       summary: Candlestick bars for one chart range
       description: |
         `1H`: 1-minute SIP bars, the 60 minutes ending at the newest bar (any session, overnight included).
-        `1D`: 5-minute SIP bars from 04:00 to 20:00 New York (pre-market, regular, after-hours) of the latest day with bars;
+        `1D`: 5-minute SIP bars from 04:00 to 20:00 New York (pre-market, regular, after-hours) of the newest day whose regular session has started (in pre-market still the day before, the day the header price shows);
         overnight bars are left out, so after 20:00 and on weekends it shows the last full day.
         `1M`, `6M`, `1Y`, `YTD`: stored daily bars, starting at the bar the matching `changes` entry of the details route is measured from.
         Intraday results are reused 60 s and never stored. When Alpaca fails, `1H`/`1D` serve the last result fetched with
@@ -555,8 +557,8 @@ paths:
               example:
                 data:
                   items:
-                    - { symbol: NVDA, name: NVIDIA Corporation, exchange: NASDAQ, type: stock, active: true, position: 0, addedAt: "2026-12-10T09:12:00Z", quote: { last: 124.45, time: "2026-12-11T05:47:00Z", previousClose: 125.57, changePercent: -0.89, sparkline: [118.2, 121.5, 132.82, 125.57], sparklineDay: [125.1, 124.8, 124.9, 124.45] }, signal: { asOfDate: "2026-12-10", score: -100, label: CAUTION } }
-                    - { symbol: SPY, name: State Street SPDR S&P 500 ETF Trust, exchange: ARCA, type: etf, active: true, position: 1, addedAt: "2026-12-10T09:15:00Z", quote: { last: 702.9, time: "2026-12-11T05:47:00Z", previousClose: 703.5, changePercent: -0.09, sparkline: [690.1, 724.75, 703.5], sparklineDay: [703.9, 703.2, 702.9] }, signal: { asOfDate: "2026-12-10", score: -50, label: CAUTION } }
+                    - { symbol: NVDA, name: NVIDIA Corporation, exchange: NASDAQ, type: stock, active: true, position: 0, addedAt: "2026-12-10T09:12:00Z", quote: { last: 124.45, time: "2026-12-11T05:47:00Z", previousClose: 125.57, changePercent: -0.89, extended: null, sparkline: [118.2, 121.5, 132.82, 125.57], sparklineDay: [125.1, 124.8, 124.9, 124.45] }, signal: { asOfDate: "2026-12-10", score: -100, label: CAUTION } }
+                    - { symbol: SPY, name: State Street SPDR S&P 500 ETF Trust, exchange: ARCA, type: etf, active: true, position: 1, addedAt: "2026-12-10T09:15:00Z", quote: { last: 702.9, time: "2026-12-11T05:47:00Z", previousClose: 703.5, changePercent: -0.09, extended: null, sparkline: [690.1, 724.75, 703.5], sparklineDay: [703.9, 703.2, 702.9] }, signal: { asOfDate: "2026-12-10", score: -50, label: CAUTION } }
                     - { symbol: GONE, name: Delisted Corp, exchange: NYSE, type: stock, active: false, position: 2, addedAt: "2026-11-02T03:00:00Z", quote: null, signal: null }
                   page: 1
                   pageSize: 10
@@ -607,7 +609,7 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/WatchlistItemEnvelope" }
               example:
-                data: { symbol: NVDA, name: NVIDIA Corporation, exchange: NASDAQ, type: stock, active: true, position: 2, addedAt: "2026-12-11T03:00:00Z", quote: { last: 124.45, time: "2026-12-11T05:47:00Z", previousClose: 125.57, changePercent: -0.89, sparkline: [118.2, 121.5, 132.82, 125.57], sparklineDay: [125.1, 124.8, 124.9, 124.45] }, signal: { asOfDate: "2026-12-10", score: -100, label: CAUTION } }
+                data: { symbol: NVDA, name: NVIDIA Corporation, exchange: NASDAQ, type: stock, active: true, position: 2, addedAt: "2026-12-11T03:00:00Z", quote: { last: 124.45, time: "2026-12-11T05:47:00Z", previousClose: 125.57, changePercent: -0.89, extended: null, sparkline: [118.2, 121.5, 132.82, 125.57], sparklineDay: [125.1, 124.8, 124.9, 124.45] }, signal: { asOfDate: "2026-12-10", score: -100, label: CAUTION } }
         "200":
           description: Already listed; the existing item
           headers:
@@ -680,8 +682,8 @@ paths:
               example:
                 data:
                   items:
-                    - { symbol: SPY, name: State Street SPDR S&P 500 ETF Trust, exchange: ARCA, type: etf, active: true, position: 0, addedAt: "2026-12-10T09:15:00Z", quote: { last: 702.9, time: "2026-12-11T05:47:00Z", previousClose: 703.5, changePercent: -0.09, sparkline: [690.1, 724.75, 703.5], sparklineDay: [703.9, 703.2, 702.9] }, signal: { asOfDate: "2026-12-10", score: -50, label: CAUTION } }
-                    - { symbol: NVDA, name: NVIDIA Corporation, exchange: NASDAQ, type: stock, active: true, position: 1, addedAt: "2026-12-10T09:12:00Z", quote: { last: 124.45, time: "2026-12-11T05:47:00Z", previousClose: 125.57, changePercent: -0.89, sparkline: [118.2, 121.5, 132.82, 125.57], sparklineDay: [125.1, 124.8, 124.9, 124.45] }, signal: { asOfDate: "2026-12-10", score: -100, label: CAUTION } }
+                    - { symbol: SPY, name: State Street SPDR S&P 500 ETF Trust, exchange: ARCA, type: etf, active: true, position: 0, addedAt: "2026-12-10T09:15:00Z", quote: { last: 702.9, time: "2026-12-11T05:47:00Z", previousClose: 703.5, changePercent: -0.09, extended: null, sparkline: [690.1, 724.75, 703.5], sparklineDay: [703.9, 703.2, 702.9] }, signal: { asOfDate: "2026-12-10", score: -50, label: CAUTION } }
+                    - { symbol: NVDA, name: NVIDIA Corporation, exchange: NASDAQ, type: stock, active: true, position: 1, addedAt: "2026-12-10T09:12:00Z", quote: { last: 124.45, time: "2026-12-11T05:47:00Z", previousClose: 125.57, changePercent: -0.89, extended: null, sparkline: [118.2, 121.5, 132.82, 125.57], sparklineDay: [125.1, 124.8, 124.9, 124.45] }, signal: { asOfDate: "2026-12-10", score: -100, label: CAUTION } }
                   source: { provider: alpaca, asOfTime: "2026-12-11T05:47:00Z", delayed: true }
         "400":
           description: The body is not JSON, `symbols` is missing, or `symbols` does not match the watchlist
@@ -834,11 +836,12 @@ components:
               type: object
               nullable: true
               description: null only when Alpaca never answered for this symbol
-              required: [last, time, previousClose]
+              required: [last, time, previousClose, extended]
               properties:
-                last: { type: number, description: Close of the newest SIP 1-minute bar at least 15 minutes old, or the newest stored daily close when Alpaca is down }
-                time: { type: string, format: date-time }
-                previousClose: { type: number, nullable: true, description: "Regular close used for 1D: that day's for a bar at or after 16:00 New York, otherwise the previous trading day's" }
+                last: { type: number, description: "09:30–16:00 New York: close of the newest SIP 1-minute bar at least 15 minutes old. From the close until the next 09:30 (nights, weekends, holidays, pre-market): the official close of the newest session. The newest stored daily close when Alpaca is down" }
+                time: { type: string, format: date-time, description: "Time of that price; 16:00 New York of its day for an official close" }
+                previousClose: { type: number, nullable: true, description: "The close before the header price's day, so 1D covers that one session (in pre-market still the session before)" }
+                extended: { $ref: "#/components/schemas/Extended" }
             changes:
               type: array
               description: Always 1D, 1M, 6M, 1Y, YTD in that order
@@ -942,12 +945,13 @@ components:
           type: object
           nullable: true
           description: "Null when the stock is inactive or has no price data yet (show —). Same numbers as the details page."
-          required: [last, time, previousClose, changePercent, sparkline, sparklineDay]
+          required: [last, time, previousClose, changePercent, extended, sparkline, sparklineDay]
           properties:
-            last: { type: number, description: "Newest SIP minute bar close (any session), or the newest stored daily close when Alpaca is down" }
+            last: { type: number, description: "The header price, same rules as the details page: the live bar 09:30–16:00 New York, else the official close of the newest session" }
             time: { type: string, format: date-time, description: Time of that price, UTC }
             previousClose: { type: number, nullable: true, description: The regular-session close the 1D change compares against }
             changePercent: { type: number, nullable: true, description: "1D change in percent (-0.89 = -0.89%); null without previousClose" }
+            extended: { $ref: "#/components/schemas/Extended" }
             sparkline: { type: array, items: { type: number }, description: "Daily closes from the 1M reference close onward, oldest first (about 22 points)" }
             sparklineDay:
               type: array
@@ -966,6 +970,19 @@ components:
             asOfDate: { type: string, format: date }
             score: { type: integer, minimum: -100, maximum: 100 }
             label: { $ref: "#/components/schemas/SignalLabel" }
+    Extended:
+      type: object
+      nullable: true
+      description: |
+        The newest pre-market (04:00–09:30) or after-hours (16:00–20:00) trade, shown apart from the header price, which then is
+        the official close. Null from 09:30 to 16:00, when nothing traded outside the session, and when Alpaca is down.
+      required: [session, last, time, change, changePercent]
+      properties:
+        session: { type: string, enum: [PRE_MARKET, AFTER_HOURS] }
+        last: { type: number, description: Close of the newest SIP 1-minute bar in that session }
+        time: { type: string, format: date-time }
+        change: { type: number, description: last minus the header price (the official close) }
+        changePercent: { type: number, description: "change against the header price in percent (-1.23 = -1.23%)" }
     Signal:
       type: object
       nullable: true
@@ -1151,7 +1168,7 @@ components:
       properties:
         provider: { type: string, enum: [alpaca] }
         asOfTime: { type: string, format: date-time, nullable: true, description: "Time of the newest data: the price bar, or the newest candle; null when there is none" }
-        delayed: { type: boolean, description: "SIP data is always at least 15 minutes old. True while trading is active in any session (pre-market, regular, after-hours or overnight: the newest SIP minute bar is at most 20 minutes old), so the real price may differ; also true when stored or earlier data is served because Alpaca failed. False when nothing has traded since, so the shown price still matches the market." }
+        delayed: { type: boolean, description: "SIP data is always at least 15 minutes old. True while trading is active (pre-market, regular or after-hours: the newest SIP minute bar before 20:00 New York is at most 20 minutes old), so the real price may differ; also true when stored or earlier data is served because Alpaca failed. False when nothing has traded since, so the shown price still matches the market." }
     FieldError:
       type: object
       required: [field, reason]

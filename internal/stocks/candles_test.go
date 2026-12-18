@@ -61,7 +61,9 @@ func TestLatestSessionDay(t *testing.T) {
 	}{
 		{"after-hours, same day", barsEvery(fiveMinutes, newYorkTime("2026-12-08 04:00"), newYorkTime("2026-12-08 17:45")), 165, newYorkTime("2026-12-08 04:00"), newYorkTime("2026-12-08 17:40")},
 		{"overnight drops the night bars", join(tuesday, tuesdayNight), 192, newYorkTime("2026-12-08 04:00"), newYorkTime("2026-12-08 19:55")},
-		{"pre-market starts a new day", join(tuesday, tuesdayNight, wednesdayPre), 6, newYorkTime("2026-12-09 04:00"), newYorkTime("2026-12-09 04:25")},
+		{"pre-market still shows the day before", join(tuesday, tuesdayNight, wednesdayPre), 192, newYorkTime("2026-12-08 04:00"), newYorkTime("2026-12-08 19:55")},
+		{"the open starts the new day", join(tuesday, wednesdayPre, barsEvery(fiveMinutes, newYorkTime("2026-12-09 09:30"), newYorkTime("2026-12-09 09:40"))), 8, newYorkTime("2026-12-09 04:00"), newYorkTime("2026-12-09 09:35")},
+		{"a listing not yet open shows its pre-market", wednesdayPre, 6, newYorkTime("2026-12-09 04:00"), newYorkTime("2026-12-09 04:25")},
 		{"weekend and Sunday overnight show Friday", join(friday, sundayNight), 192, newYorkTime("2026-12-11 04:00"), newYorkTime("2026-12-11 19:55")},
 		{"no pre-market or after-hours trades", regularOnly, 78, newYorkTime("2026-12-10 09:30"), newYorkTime("2026-12-10 15:55")},
 	} {
@@ -78,7 +80,7 @@ func TestLatestSessionDay(t *testing.T) {
 
 func TestCandles(t *testing.T) {
 	ctx := context.Background()
-	now := detailsNow // newest minute bar 05:30 UTC = 00:30 New York 9 Dec, overnight
+	now := detailsNow // 01:00 New York 9 Dec, overnight; newest minute bar 19:59 on 8 Dec
 	providers := newFakeProviders()
 	tuesday := barsEvery(5*time.Minute, newYorkTime("2026-12-08 04:00"), newYorkTime("2026-12-08 20:00"))
 	night := barsEvery(5*time.Minute, newYorkTime("2026-12-08 21:00"), newYorkTime("2026-12-09 00:35"))
@@ -99,8 +101,8 @@ func TestCandles(t *testing.T) {
 			wantFirst  string
 			wantChange string
 		}{
-			{"1M", 3, "2026-11-09", "1M"},
-			{"6M", 4, "2026-06-09", "6M"},
+			{"1M", 3, "2026-11-06", "1M"},
+			{"6M", 4, "2026-06-08", "6M"},
 			{"1Y", 6, "2025-12-08", "1Y"},
 			{"YTD", 5, "2025-12-31", "YTD"},
 		} {

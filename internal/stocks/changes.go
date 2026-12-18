@@ -23,22 +23,41 @@ func civilDate(t time.Time) time.Time {
 
 // closeBefore returns the newest close dated before cutoff; closes are sorted by date.
 func closeBefore(closes []queries.DailyClosesSinceRow, cutoff time.Time) (float64, bool) {
-	for index := len(closes) - 1; index >= 0; index-- {
-		if closes[index].Date.Time.Before(cutoff) {
-			return closes[index].Close, true
-		}
+	if index := closeIndexBefore(closes, cutoff); index >= 0 {
+		return closes[index].Close, true
 	}
 	return 0, false
 }
 
-// previousCloseCutoff: a bar at or after 16:00 New York compares to that day's regular close,
-// an earlier one (pre-market, regular hours, overnight after midnight) to the day before.
-func previousCloseCutoff(barTime time.Time) time.Time {
-	cutoff := civilDate(barTime)
-	if barTime.In(newYork).Hour() >= 16 {
-		cutoff = cutoff.AddDate(0, 0, 1)
+// regularOpening is 09:30 New York on the day of t.
+func regularOpening(t time.Time) time.Time {
+	local := t.In(newYork)
+	return time.Date(local.Year(), local.Month(), local.Day(), 9, 30, 0, 0, newYork)
+}
+
+// closeIndexBefore is the index of the newest close dated before cutoff, -1 when there is none.
+func closeIndexBefore(closes []queries.DailyClosesSinceRow, cutoff time.Time) int {
+	for index := len(closes) - 1; index >= 0; index-- {
+		if closes[index].Date.Time.Before(cutoff) {
+			return index
+		}
 	}
-	return cutoff
+	return -1
+}
+
+// beforeOvernight moves an end that falls in overnight trading (20:00–04:00 New York) back to the
+// last 19:59 bar: overnight trades are not shown, so the price and its 1D change stay on the day
+// that just traded until the next pre-market opens.
+func beforeOvernight(end time.Time) time.Time {
+	local := end.In(newYork)
+	if local.Hour() >= 4 && local.Hour() < 20 {
+		return end
+	}
+	day := local
+	if local.Hour() < 4 {
+		day = local.AddDate(0, 0, -1)
+	}
+	return time.Date(day.Year(), day.Month(), day.Day(), 19, 59, 0, 0, newYork)
 }
 
 // monthsBack keeps month ends inside the month: 31 March minus 1 month is 28 or 29 February.

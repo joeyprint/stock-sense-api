@@ -19,6 +19,7 @@ type fakeMinuteBars struct {
 	err      error
 	calls    int
 	noBarFor map[string]bool // symbols answered "not found"
+	gotEnd   time.Time
 
 	intraday      map[string][]provider.Bar // by timeframe
 	intradayErr   error
@@ -57,10 +58,11 @@ func (fake *fakeMinuteBars) IntradayBars(_ context.Context, _ string, timeframe 
 	return bars, nil
 }
 
-func (fake *fakeMinuteBars) LatestMinuteBar(_ context.Context, symbol string, _ time.Time) (provider.Bar, bool, error) {
+func (fake *fakeMinuteBars) LatestMinuteBar(_ context.Context, symbol string, end time.Time) (provider.Bar, bool, error) {
 	fake.mu.Lock()
 	defer fake.mu.Unlock()
 	fake.calls++
+	fake.gotEnd = end
 	if fake.noBarFor[symbol] {
 		return provider.Bar{}, false, fake.err
 	}
@@ -92,10 +94,10 @@ func newFakeProviders() fakeProviders {
 	return fakeProviders{
 		finnhub: &fakeFinnhub{profiles: map[string]provider.CompanyProfile{"NVDA": nvidiaProfile}},
 		dailyBars: &fakeDailyBars{bars: []provider.Bar{
-			dailyBar("2025-12-08", 80, 1), dailyBar("2025-12-31", 90, 1), dailyBar("2026-06-09", 100, 1),
-			dailyBar("2026-11-09", 120, 1), dailyBar("2026-12-07", 130.87, 1), dailyBar("2026-12-08", 129.86, 1),
+			dailyBar("2025-12-08", 80, 1), dailyBar("2025-12-31", 90, 1), dailyBar("2026-06-08", 100, 1),
+			dailyBar("2026-11-06", 120, 1), dailyBar("2026-12-07", 130.87, 1), dailyBar("2026-12-08", 129.86, 1),
 		}},
-		minuteBars: &fakeMinuteBars{found: true, bar: provider.Bar{Time: time.Date(2026, 12, 9, 5, 30, 0, 0, time.UTC), Close: 128.26}},
+		minuteBars: &fakeMinuteBars{found: true, bar: provider.Bar{Time: time.Date(2026, 12, 9, 0, 59, 0, 0, time.UTC), Close: 128.26}}, // 19:59 after-hours,
 		clock: &fakeClock{clock: provider.MarketClock{IsOpen: false,
 			NextOpen: time.Date(2026, 12, 9, 9, 30, 0, 0, newYork), NextClose: time.Date(2026, 12, 9, 16, 0, 0, 0, newYork)}},
 	}
@@ -122,10 +124,10 @@ func TestDetails(t *testing.T) {
 	got, _ := json.Marshal(details)
 	want := `{"symbol":"NVDA","name":"NVIDIA Corporation","exchange":"NASDAQ","type":"stock","inWatchlist":false,` +
 		`"profile":{"industry":"Semiconductors","logoUrl":"https://logo/nvda.png","website":"https://www.nvidia.com","marketCap":3129625883200,"ipoDate":"1999-01-22","asOfTime":"2026-12-09T06:00:00Z"},` +
-		`"price":{"last":128.26,"time":"2026-12-09T05:30:00Z","previousClose":129.86},` +
-		`"changes":[{"range":"1D","amount":-1.6,"percent":-1.23},{"range":"1M","amount":8.26,"percent":6.88},{"range":"6M","amount":28.26,"percent":28.26},{"range":"1Y","amount":48.26,"percent":60.32},{"range":"YTD","amount":38.26,"percent":42.51}],` +
+		`"price":{"last":129.86,"time":"2026-12-08T21:00:00Z","previousClose":130.87,"extended":{"session":"AFTER_HOURS","last":128.26,"time":"2026-12-09T00:59:00Z","change":-1.6,"changePercent":-1.23}},` +
+		`"changes":[{"range":"1D","amount":-1.01,"percent":-0.77},{"range":"1M","amount":9.86,"percent":8.22},{"range":"6M","amount":29.86,"percent":29.86},{"range":"1Y","amount":49.86,"percent":62.33},{"range":"YTD","amount":39.86,"percent":44.29}],` +
 		`"market":{"isOpen":false,"nextOpen":"2026-12-09T14:30:00Z","nextClose":"2026-12-09T21:00:00Z"},"signal":null,` +
-		`"source":{"provider":"alpaca","asOfTime":"2026-12-09T05:30:00Z","delayed":false}}`
+		`"source":{"provider":"alpaca","asOfTime":"2026-12-09T00:59:00Z","delayed":false}}`
 	if string(got) != want {
 		t.Fatalf("details\n got %s\nwant %s", got, want)
 	}

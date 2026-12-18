@@ -6,6 +6,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"stock-sense-api/internal/provider"
 	"stock-sense-api/internal/store/queries"
 )
 
@@ -19,25 +20,45 @@ func newYorkTime(value string) time.Time {
 	return parsed
 }
 
-func TestPreviousCloseCutoff(t *testing.T) {
+func TestLatestPrice(t *testing.T) {
 	closes := []queries.DailyClosesSinceRow{closeOn("2026-12-04", 138.81), closeOn("2026-12-07", 130.87), closeOn("2026-12-08", 129.86)}
+	type want struct {
+		last, previousClose float64
+		time                string // New York
+		session             string // "" when there is no extended trade
+	}
 	testCases := []struct {
 		name    string
 		barTime string
-		want    float64
+		now     string // New York; the SIP bar is 15 minutes behind
+		want    want
 	}{
-		{"pre-market compares to the day before", "2026-12-08 08:00", 130.87},
-		{"regular hours compare to the day before", "2026-12-08 15:59", 130.87},
-		{"after-hours compares to the same day", "2026-12-08 18:30", 129.86},
-		{"overnight before midnight compares to the same day", "2026-12-08 21:45", 129.86},
-		{"overnight after midnight compares to the day before", "2026-12-09 01:30", 129.86},
-		{"Monday pre-market skips the weekend", "2026-12-07 07:00", 138.81},
+		{"regular hours: the bar against the day before", "2026-12-08 15:59", "2026-12-08 16:14", want{125, 130.87, "2026-12-08 15:59", ""}},
+		{"after the close: the official close, the after-hours trade apart", "2026-12-08 18:30", "2026-12-08 18:45", want{129.86, 130.87, "2026-12-08 16:00", SessionAfterHours}},
+		{"overnight keeps the day's close", "2026-12-08 19:59", "2026-12-09 01:00", want{129.86, 130.87, "2026-12-08 16:00", SessionAfterHours}},
+		{"no after-hours trade: the official close alone", "2026-12-08 15:59", "2026-12-08 16:30", want{129.86, 130.87, "2026-12-08 16:00", ""}},
+		{"pre-market keeps yesterday's close and change", "2026-12-09 04:00", "2026-12-09 04:15", want{129.86, 130.87, "2026-12-08 16:00", SessionPreMarket}},
+		{"Monday pre-market shows Friday", "2026-12-07 07:00", "2026-12-07 07:15", want{138.81, 0, "2026-12-04 16:00", SessionPreMarket}},
+		{"no stored close for the day yet: the bar", "2026-12-09 17:00", "2026-12-09 17:15", want{125, 129.86, "2026-12-09 17:00", ""}},
 	}
 	for _, testCase := range testCases {
 		t.Run(testCase.name, func(t *testing.T) {
-			got, found := closeBefore(closes, previousCloseCutoff(newYorkTime(testCase.barTime)))
-			if !found || got != testCase.want {
-				t.Fatalf("previous close = %v (found %v), want %v", got, found, testCase.want)
+			bar := provider.Bar{Time: newYorkTime(testCase.barTime), Close: 125}
+			price := latestPrice(&minuteBar{found: true, bar: bar}, closes, newYorkTime(testCase.now))
+			previous, session := 0.0, ""
+			if price.PreviousClose != nil {
+				previous = *price.PreviousClose
+			}
+			if price.Extended != nil {
+				session = price.Extended.Session
+				if price.Extended.Last != 125 || !price.Extended.Time.Equal(bar.Time) ||
+					price.Extended.ChangePercent != round((125-price.Last)/price.Last*100, 2) {
+					t.Errorf("extended = %+v", *price.Extended)
+				}
+			}
+			got := want{price.Last, previous, price.Time.In(newYork).Format("2006-01-02 15:04"), session}
+			if got != testCase.want {
+				t.Fatalf("got %+v, want %+v", got, testCase.want)
 			}
 		})
 	}
@@ -103,4 +124,18 @@ func deref(value *float64) any {
 		return nil
 	}
 	return *value
+}
+
+func TestBeforeOvernight(t *testing.T) {
+	for _, testCase := range []struct{ end, want string }{
+		{"2026-12-17 15:30", "2026-12-17 15:30"}, // regular hours stay
+		{"2026-12-17 19:45", "2026-12-17 19:45"}, // after-hours stays
+		{"2026-12-17 22:13", "2026-12-17 19:59"}, // overnight before midnight
+		{"2026-12-18 02:00", "2026-12-17 19:59"}, // overnight after midnight
+		{"2026-12-18 04:00", "2026-12-18 04:00"}, // pre-market
+	} {
+		if got := beforeOvernight(newYorkTime(testCase.end)); !got.Equal(newYorkTime(testCase.want)) {
+			t.Errorf("end %s: %v, want %s", testCase.end, got.In(newYork), testCase.want)
+		}
+	}
 }

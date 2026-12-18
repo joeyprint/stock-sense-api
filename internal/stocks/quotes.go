@@ -15,6 +15,7 @@ type Quote struct {
 	Time          time.Time `json:"time"`
 	PreviousClose *float64  `json:"previousClose"`
 	ChangePercent *float64  `json:"changePercent"`
+	Extended      *Extended `json:"extended"`
 	Sparkline     []float64 `json:"sparkline"`    // daily closes from the 1M reference day, oldest first
 	SparklineDay  []float64 `json:"sparklineDay"` // regular-session 5-minute closes of the line day, point i at 09:30 + 5i minutes
 }
@@ -67,7 +68,7 @@ func (service *Service) Quotes(ctx context.Context, symbols []string) (quotes ma
 		if err != nil {
 			return nil, Source{}, nil, err
 		}
-		price := latestPrice(latest[index], closes)
+		price := latestPrice(latest[index], closes, now)
 		if price == nil {
 			continue
 		}
@@ -76,6 +77,7 @@ func (service *Service) Quotes(ctx context.Context, symbols []string) (quotes ma
 			Last:          price.Last,
 			Time:          price.Time,
 			PreviousClose: price.PreviousClose,
+			Extended:      price.Extended,
 			ChangePercent: rangeChanges(nil, price.Last, price.PreviousClose, sessionDate)[0].Percent, // 1D
 			Sparkline:     sparkline(closes, sessionDate),
 			SparklineDay:  []float64{},
@@ -84,8 +86,8 @@ func (service *Service) Quotes(ctx context.Context, symbols []string) (quotes ma
 			days[symbol] = day
 			previousCloses[symbol], _ = closeBefore(closes, day)
 		}
-		if source.AsOfTime == nil || price.Time.After(*source.AsOfTime) {
-			source.AsOfTime = &quotes[symbol].Time
+		if newest := price.newestTime(); source.AsOfTime == nil || newest.After(*source.AsOfTime) {
+			source.AsOfTime = newest
 		}
 		source.Delayed = source.Delayed || tradingActive(latest[index], now)
 	}

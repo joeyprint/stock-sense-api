@@ -27,12 +27,16 @@ func TestQuotes(t *testing.T) {
 	if err != nil || len(providerErrs) > 0 {
 		t.Fatal(err, providerErrs)
 	}
+	if !providers.minuteBars.gotEnd.Equal(newYorkTime("2026-12-08 19:59")) {
+		t.Fatalf("latest bar asked up to %v, want 19:59 New York: overnight trades are not shown", providers.minuteBars.gotEnd.In(newYork))
+	}
 	nvda := quotes["NVDA"]
-	if nvda == nil || nvda.Last != 128.26 || *nvda.PreviousClose != 129.86 || *nvda.ChangePercent != -1.23 ||
-		!nvda.Time.Equal(time.Date(2026, 12, 9, 5, 30, 0, 0, time.UTC)) {
+	// The bar is after-hours: the header is the 8 Dec close, the 19:59 trade sits in extended.
+	if nvda == nil || nvda.Last != 129.86 || *nvda.PreviousClose != 130.87 || *nvda.ChangePercent != -0.77 ||
+		!nvda.Time.Equal(newYorkTime("2026-12-08 16:00")) || nvda.Extended == nil || nvda.Extended.Last != 128.26 {
 		t.Fatalf("NVDA quote %+v", nvda)
 	}
-	// 1M reference is the 9 Nov close, the same one the details 1M change measures from.
+	// 1M reference is the 6 Nov close, the same one the details 1M change measures from.
 	if want := []float64{120, 130.87, 129.86}; !reflect.DeepEqual(nvda.Sparkline, want) {
 		t.Fatalf("sparkline %v, want %v", nvda.Sparkline, want)
 	}
@@ -42,7 +46,7 @@ func TestQuotes(t *testing.T) {
 	if _, found := quotes["ACME"]; found {
 		t.Fatalf("ACME has no data, want no quote")
 	}
-	if source.Provider != "alpaca" || source.Delayed || !source.AsOfTime.Equal(nvda.Time) {
+	if source.Provider != "alpaca" || source.Delayed || !source.AsOfTime.Equal(nvda.Extended.Time) { // the newest trade shown
 		t.Fatalf("source %+v", source)
 	}
 
@@ -98,7 +102,7 @@ func TestQuotes(t *testing.T) {
 		if err != nil || len(providerErrs) == 0 || !source.Delayed {
 			t.Fatalf("err %v, providerErrs %v, source %+v", err, providerErrs, source)
 		}
-		if quotes["NVDA"] == nil || quotes["NVDA"].Last != 128.26 {
+		if quotes["NVDA"] == nil || quotes["NVDA"].Extended == nil || quotes["NVDA"].Extended.Last != 128.26 {
 			t.Fatalf("NVDA quote %+v, want the cached bar", quotes["NVDA"])
 		}
 	})
