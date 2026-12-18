@@ -19,6 +19,7 @@ type fakeMinuteBars struct {
 	err      error
 	calls    int
 	noBarFor map[string]bool // symbols answered "not found"
+	gotEnd   time.Time
 
 	intraday      map[string][]provider.Bar // by timeframe
 	intradayErr   error
@@ -57,10 +58,11 @@ func (fake *fakeMinuteBars) IntradayBars(_ context.Context, _ string, timeframe 
 	return bars, nil
 }
 
-func (fake *fakeMinuteBars) LatestMinuteBar(_ context.Context, symbol string, _ time.Time) (provider.Bar, bool, error) {
+func (fake *fakeMinuteBars) LatestMinuteBar(_ context.Context, symbol string, end time.Time) (provider.Bar, bool, error) {
 	fake.mu.Lock()
 	defer fake.mu.Unlock()
 	fake.calls++
+	fake.gotEnd = end
 	if fake.noBarFor[symbol] {
 		return provider.Bar{}, false, fake.err
 	}

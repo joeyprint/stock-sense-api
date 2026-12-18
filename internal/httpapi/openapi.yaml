@@ -123,7 +123,7 @@ paths:
       summary: Stock details in one call
       description: |
         Profile from Finnhub (reused 7 days; `null` when Finnhub has none, e.g. ETFs), latest price from the newest
-        Alpaca SIP 1-minute bar at least 15 minutes old in any session (pre-market, regular, after-hours, overnight),
+        Alpaca SIP 1-minute bar at least 15 minutes old between 04:00 and 20:00 New York (pre-market, regular, after-hours; overnight trades are not shown),
         % change per range from stored daily closes, and the Alpaca market clock. Price and clock are reused 60 s.
         The first call for a symbol stores 5 years of daily bars, so it can take a second or two.
         A provider failure never fails the call: stored data is served and `source.delayed` is true.
@@ -838,7 +838,7 @@ components:
               properties:
                 last: { type: number, description: Close of the newest SIP 1-minute bar at least 15 minutes old, or the newest stored daily close when Alpaca is down }
                 time: { type: string, format: date-time }
-                previousClose: { type: number, nullable: true, description: "Regular close used for 1D: that day's for a bar at or after 16:00 New York, otherwise the previous trading day's" }
+                previousClose: { type: number, nullable: true, description: "Regular close used for 1D: the previous trading day's close before the price's day, also in after-hours and overnight, until the next pre-market starts at 04:00 New York" }
             changes:
               type: array
               description: Always 1D, 1M, 6M, 1Y, YTD in that order
@@ -1151,7 +1151,7 @@ components:
       properties:
         provider: { type: string, enum: [alpaca] }
         asOfTime: { type: string, format: date-time, nullable: true, description: "Time of the newest data: the price bar, or the newest candle; null when there is none" }
-        delayed: { type: boolean, description: "SIP data is always at least 15 minutes old. True while trading is active in any session (pre-market, regular, after-hours or overnight: the newest SIP minute bar is at most 20 minutes old), so the real price may differ; also true when stored or earlier data is served because Alpaca failed. False when nothing has traded since, so the shown price still matches the market." }
+        delayed: { type: boolean, description: "SIP data is always at least 15 minutes old. True while trading is active (pre-market, regular or after-hours: the newest SIP minute bar before 20:00 New York is at most 20 minutes old), so the real price may differ; also true when stored or earlier data is served because Alpaca failed. False when nothing has traded since, so the shown price still matches the market." }
     FieldError:
       type: object
       required: [field, reason]

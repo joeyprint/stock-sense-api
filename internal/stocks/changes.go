@@ -31,14 +31,19 @@ func closeBefore(closes []queries.DailyClosesSinceRow, cutoff time.Time) (float6
 	return 0, false
 }
 
-// previousCloseCutoff: a bar at or after 16:00 New York compares to that day's regular close,
-// an earlier one (pre-market, regular hours, overnight after midnight) to the day before.
-func previousCloseCutoff(barTime time.Time) time.Time {
-	cutoff := civilDate(barTime)
-	if barTime.In(newYork).Hour() >= 16 {
-		cutoff = cutoff.AddDate(0, 0, 1)
+// beforeOvernight moves an end that falls in overnight trading (20:00–04:00 New York) back to the
+// last 19:59 bar: overnight trades are not shown, so the price and its 1D change stay on the day
+// that just traded until the next pre-market opens.
+func beforeOvernight(end time.Time) time.Time {
+	local := end.In(newYork)
+	if local.Hour() >= 4 && local.Hour() < 20 {
+		return end
 	}
-	return cutoff
+	day := local
+	if local.Hour() < 4 {
+		day = local.AddDate(0, 0, -1)
+	}
+	return time.Date(day.Year(), day.Month(), day.Day(), 19, 59, 0, 0, newYork)
 }
 
 // monthsBack keeps month ends inside the month: 31 March minus 1 month is 28 or 29 February.

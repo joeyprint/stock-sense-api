@@ -27,6 +27,9 @@ func TestQuotes(t *testing.T) {
 	if err != nil || len(providerErrs) > 0 {
 		t.Fatal(err, providerErrs)
 	}
+	if !providers.minuteBars.gotEnd.Equal(newYorkTime("2026-12-08 19:59")) {
+		t.Fatalf("latest bar asked up to %v, want 19:59 New York: overnight trades are not shown", providers.minuteBars.gotEnd.In(newYork))
+	}
 	nvda := quotes["NVDA"]
 	if nvda == nil || nvda.Last != 128.26 || *nvda.PreviousClose != 129.86 || *nvda.ChangePercent != -1.23 ||
 		!nvda.Time.Equal(time.Date(2026, 12, 9, 5, 30, 0, 0, time.UTC)) {

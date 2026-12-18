@@ -173,7 +173,7 @@ func latestPrice(latest *minuteBar, closes []queries.DailyClosesSinceRow) *Price
 	switch {
 	case latest != nil && latest.found:
 		price = &Price{Last: latest.bar.Close, Time: latest.bar.Time.UTC()}
-		cutoff = previousCloseCutoff(latest.bar.Time)
+		cutoff = civilDate(latest.bar.Time) // 04:00–20:00 of one day, including after-hours: compare to the day before
 	case len(closes) > 0:
 		newest := closes[len(closes)-1]
 		closeTime := time.Date(newest.Date.Time.Year(), newest.Date.Time.Month(), newest.Date.Time.Day(), 16, 0, 0, 0, newYork)
@@ -217,7 +217,7 @@ func (service *Service) latestBar(ctx context.Context, symbol string, now time.T
 	if cached, found := service.latestBars.get(symbol, now); found {
 		return &cached, nil
 	}
-	bar, found, err := service.minuteBars.LatestMinuteBar(ctx, symbol, now.Add(-sipDelay))
+	bar, found, err := service.minuteBars.LatestMinuteBar(ctx, symbol, beforeOvernight(now.Add(-sipDelay)))
 	if err != nil {
 		return nil, err
 	}
