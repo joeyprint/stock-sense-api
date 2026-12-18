@@ -6,6 +6,8 @@ import (
 	"reflect"
 	"testing"
 	"time"
+
+	"stock-sense-api/internal/provider"
 )
 
 func TestQuotes(t *testing.T) {
@@ -13,6 +15,12 @@ func TestQuotes(t *testing.T) {
 	now := detailsNow
 	providers := newFakeProviders()
 	providers.minuteBars.noBarFor = map[string]bool{"ACME": true} // ACME: no minute bar, no daily bars
+	// The latest bar is overnight on 9 Dec, so the day line is 8 Dec: 09:30, no trade at 09:35, 09:40, the last at 15:55.
+	providers.minuteBars.fiveMinute = map[string][]provider.Bar{"NVDA": {
+		{Time: newYorkTime("2026-12-08 09:00"), Close: 1}, {Time: newYorkTime("2026-12-08 09:30"), Close: 131},
+		{Time: newYorkTime("2026-12-08 09:40"), Close: 132}, {Time: newYorkTime("2026-12-08 15:55"), Close: 129.86},
+		{Time: newYorkTime("2026-12-08 16:00"), Close: 2},
+	}}
 	service := providers.service(t, &now)
 
 	quotes, source, providerErrs, err := service.Quotes(ctx, []string{"NVDA", "ACME"})
@@ -27,6 +35,9 @@ func TestQuotes(t *testing.T) {
 	// 1M reference is the 9 Nov close, the same one the details 1M change measures from.
 	if want := []float64{120, 130.87, 129.86}; !reflect.DeepEqual(nvda.Sparkline, want) {
 		t.Fatalf("sparkline %v, want %v", nvda.Sparkline, want)
+	}
+	if day := nvda.SparklineDay; len(day) != 78 || day[0] != 131 || day[1] != 131 || day[2] != 132 || day[3] != 132 || day[77] != 129.86 {
+		t.Fatalf("sparklineDay %v", day)
 	}
 	if _, found := quotes["ACME"]; found {
 		t.Fatalf("ACME has no data, want no quote")
@@ -64,6 +75,9 @@ func TestQuotes(t *testing.T) {
 		}
 		if !reflect.DeepEqual(providers.dailyBars.symbolsSent, []string{"NVDA"}) || !providers.dailyBars.start.Equal(time.Date(2026, 12, 8, 0, 0, 0, 0, newYork)) {
 			t.Fatalf("sent %v from %v, want [NVDA] from the newest stored day", providers.dailyBars.symbolsSent, providers.dailyBars.start)
+		}
+		if providers.minuteBars.fiveMinuteCalls != 1 {
+			t.Fatalf("five-minute calls %d, want 1: a finished day is kept", providers.minuteBars.fiveMinuteCalls)
 		}
 	})
 

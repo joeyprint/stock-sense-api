@@ -71,14 +71,14 @@ func TestListWatchlist(t *testing.T) {
 	listed := watchlist.Item{Symbol: "NVDA", Name: "NVIDIA Corporation", Exchange: "NASDAQ", Type: "stock", Active: true,
 		Position: 1, AddedAt: time.Date(2026, 12, 10, 9, 15, 0, 0, time.UTC),
 		Quote: &stocks.Quote{Last: 124.45, Time: time.Date(2026, 12, 11, 5, 47, 0, 0, time.UTC), PreviousClose: &previousClose,
-			ChangePercent: &changePercent, Sparkline: []float64{118.2, 125.57}},
+			ChangePercent: &changePercent, Sparkline: []float64{118.2, 125.57}, SparklineDay: []float64{125.1, 124.45}},
 		Signal: &signals.Brief{AsOfDate: "2026-12-10", Score: -45, Label: signals.LabelCaution}}
 	fake := &fakeWatchlist{items: []watchlist.Item{delisted, listed}}
 	recorder := get(watchlistServer(fake, io.Discard), "/api/v1/watchlist", nil)
 	want := `{"data":{"items":[` +
 		`{"symbol":"GONE","name":"Delisted Inc","exchange":"NYSE","type":"stock","active":false,"position":0,"addedAt":"2026-12-10T09:12:00Z","quote":null,"signal":null},` +
 		`{"symbol":"NVDA","name":"NVIDIA Corporation","exchange":"NASDAQ","type":"stock","active":true,"position":1,"addedAt":"2026-12-10T09:15:00Z",` +
-		`"quote":{"last":124.45,"time":"2026-12-11T05:47:00Z","previousClose":125.57,"changePercent":-0.89,"sparkline":[118.2,125.57]},` +
+		`"quote":{"last":124.45,"time":"2026-12-11T05:47:00Z","previousClose":125.57,"changePercent":-0.89,"sparkline":[118.2,125.57],"sparklineDay":[125.1,124.45]},` +
 		`"signal":{"asOfDate":"2026-12-10","score":-45,"label":"CAUTION"}}],` +
 		`"page":1,"pageSize":10,"total":2,"totalPages":1,"source":{"provider":"alpaca","asOfTime":null,"delayed":false}}}`
 	if recorder.Code != http.StatusOK || strings.TrimSpace(recorder.Body.String()) != want {

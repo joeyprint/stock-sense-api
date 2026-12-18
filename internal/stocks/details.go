@@ -66,6 +66,7 @@ type Source struct {
 type MinuteBarSource interface {
 	LatestMinuteBar(ctx context.Context, symbol string, end time.Time) (provider.Bar, bool, error)
 	IntradayBars(ctx context.Context, symbol, timeframe string, start, end time.Time) ([]provider.Bar, error)
+	FiveMinuteBars(ctx context.Context, symbols []string, start, end time.Time) (map[string][]provider.Bar, error)
 }
 
 type ClockSource interface {
@@ -90,6 +91,7 @@ type Service struct {
 	clocks        expiringCache[provider.MarketClock]
 	barsRefreshed expiringCache[struct{}]
 	intraday      expiringCache[Candles]
+	dayLines      expiringCache[dayLine]
 }
 
 func NewService(db queries.DBTX, profiles ProfileSource, dailyBars DailyBarSource, minuteBars MinuteBarSource, clock ClockSource) *Service {

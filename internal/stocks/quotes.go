@@ -15,7 +15,8 @@ type Quote struct {
 	Time          time.Time `json:"time"`
 	PreviousClose *float64  `json:"previousClose"`
 	ChangePercent *float64  `json:"changePercent"`
-	Sparkline     []float64 `json:"sparkline"` // daily closes from the 1M reference day, oldest first
+	Sparkline     []float64 `json:"sparkline"`    // daily closes from the 1M reference day, oldest first
+	SparklineDay  []float64 `json:"sparklineDay"` // regular-session 5-minute closes of the line day, point i at 09:30 + 5i minutes
 }
 
 // Quotes prices many active symbols at once: stored daily bars are topped up in one Alpaca request
@@ -59,6 +60,8 @@ func (service *Service) Quotes(ctx context.Context, symbols []string) (quotes ma
 
 	store := queries.New(service.db)
 	quotes = make(map[string]*Quote, len(symbols))
+	days := map[string]time.Time{}
+	previousCloses := map[string]float64{}
 	for index, symbol := range symbols {
 		closes, err := store.DailyClosesSince(ctx, queries.DailyClosesSinceParams{Symbol: symbol, Since: closesSince(now)})
 		if err != nil {
@@ -75,11 +78,21 @@ func (service *Service) Quotes(ctx context.Context, symbols []string) (quotes ma
 			PreviousClose: price.PreviousClose,
 			ChangePercent: rangeChanges(nil, price.Last, price.PreviousClose, sessionDate)[0].Percent, // 1D
 			Sparkline:     sparkline(closes, sessionDate),
+			SparklineDay:  []float64{},
+		}
+		if day := lineDay(latest[index], closes); !day.IsZero() {
+			days[symbol] = day
+			previousCloses[symbol], _ = closeBefore(closes, day)
 		}
 		if source.AsOfTime == nil || price.Time.After(*source.AsOfTime) {
 			source.AsOfTime = &quotes[symbol].Time
 		}
 		source.Delayed = source.Delayed || tradingActive(latest[index], now)
+	}
+	lines, lineErr := service.dayLinesOf(ctx, days, previousCloses, now)
+	providerErrs = appendErr(providerErrs, lineErr)
+	for symbol, points := range lines {
+		quotes[symbol].SparklineDay = points
 	}
 	source.Delayed = source.Delayed || len(providerErrs) > 0
 	return quotes, source, providerErrs, nil

@@ -71,6 +71,12 @@ func (client *Alpaca) IntradayBars(ctx context.Context, symbol, timeframe string
 	return barsBySymbol[symbol], err
 }
 
+// FiveMinuteBars returns many symbols' SIP 5-minute bars from start to end in one request (paged),
+// in every session. Same rules as DailyBars.
+func (client *Alpaca) FiveMinuteBars(ctx context.Context, symbols []string, start, end time.Time) (map[string][]Bar, error) {
+	return client.bars(ctx, symbols, "5Min", start, end)
+}
+
 func (client *Alpaca) bars(ctx context.Context, symbols []string, timeframe string, start, end time.Time) (map[string][]Bar, error) {
 	barsBySymbol := map[string][]Bar{}
 	pageToken := ""

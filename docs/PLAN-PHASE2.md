@@ -258,8 +258,8 @@ GET /api/v1/stocks/NVDA/indicators?range=1H&indicators=vwap      today: 400 OUT_
 
 ## B15 Watchlist day line · `todo`
 
-- [ ] B15.1 Request/response to Joey (API gate), draft below
-- [ ] B15.2 One Alpaca 5-minute request for all listed stocks, cached; `quote.sparklineDay` + tests
+- [x] B15.1 Request/response to Joey (API gate), draft below; approved 18 Dec 2026
+- [x] B15.2 One Alpaca 5-minute request for all listed stocks, cached; `quote.sparklineDay` + tests
 - [ ] B15.3 openapi.yaml, Bruno, tell the FE session (F12.1–F12.3)
 
 Draft (18 Dec 2026, from the FE talk with Joey on 16 Dec):
@@ -275,7 +275,7 @@ GET /api/v1/watchlist        also POST /api/v1/watchlist and PATCH /api/v1/watch
 - Half days stop at 42 points (13:00). A stock with no regular-session trade that day: `[]`.
 - `quote: null` stays as today; `sparkline` (1M) is unchanged.
 
-Cost, measured 18 Dec from Bangkok: one Alpaca 5-minute request for 20 stocks and a full day takes 1.3–1.8 s (a 1-stock request takes 0.7–1.0 s). Kept in memory per stock: today's line for a minute, a finished day until the next session. So the first `/watchlist` of each minute while the market is open is slower, by about 0.3–0.8 s if the request runs alongside the other Alpaca calls (the plan), up to 1.5 s if not; the other calls stay at today's ~47 ms.
+Cost, measured 18 Dec from Bangkok: one Alpaca 5-minute request for 20 stocks and a full day takes 1.3–1.8 s (a 1-stock request takes 0.7–1.0 s). Kept in memory per stock: today's line until the next 5-minute bar is due, a finished day for good. Built: the request runs after the latest minute bars (it needs their day), so while the market is open one `/watchlist` per 5 minutes waits for it (about 1–1.5 s); the others stay fast. Measured 18 Dec locally with 4 stocks, market closed: first call 1.09 s with all Alpaca requests, then 15–20 ms.
 
 ---
 
