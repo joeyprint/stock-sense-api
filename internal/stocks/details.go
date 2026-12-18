@@ -47,6 +47,22 @@ type Price struct {
 	Last          float64   `json:"last"`
 	Time          time.Time `json:"time"`
 	PreviousClose *float64  `json:"previousClose"`
+	Extended      *Extended `json:"extended"`
+}
+
+// Extended sessions: the newest trade before the open or after the close, shown apart from the header.
+const (
+	SessionPreMarket  = "PRE_MARKET"
+	SessionAfterHours = "AFTER_HOURS"
+)
+
+// Extended is the newest pre-market or after-hours trade, compared to the official close the header shows.
+type Extended struct {
+	Session       string    `json:"session"`
+	Last          float64   `json:"last"`
+	Time          time.Time `json:"time"`
+	Change        float64   `json:"change"`
+	ChangePercent float64   `json:"changePercent"`
 }
 
 type Market struct {
@@ -155,37 +171,80 @@ func (service *Service) Details(ctx context.Context, symbol string) (details Det
 	}
 	details.Signal = signalsBySymbol[symbol]
 
-	details.Price = latestPrice(latest, closes)
+	details.Price = latestPrice(latest, closes, now)
 	if details.Price == nil {
 		details.Changes = rangeChanges(nil, 0, nil, civilDate(now))
 	} else {
 		details.Changes = rangeChanges(closes, details.Price.Last, details.Price.PreviousClose, civilDate(details.Price.Time))
-		details.Source.AsOfTime = &details.Price.Time
+		details.Source.AsOfTime = details.Price.newestTime()
 	}
 	return details, appendErr(alpacaErrs, finnhubErr), nil
 }
 
-// latestPrice is the newest SIP minute bar, or without one (Alpaca down or no trade in 7 days) the
-// newest stored daily close, with the close the 1D change compares against. Nil when there is neither.
-func latestPrice(latest *minuteBar, closes []queries.DailyClosesSinceRow) *Price {
-	var price *Price
-	var cutoff time.Time
-	switch {
-	case latest != nil && latest.found:
-		price = &Price{Last: latest.bar.Close, Time: latest.bar.Time.UTC()}
-		cutoff = civilDate(latest.bar.Time) // 04:00–20:00 of one day, including after-hours: compare to the day before
-	case len(closes) > 0:
-		newest := closes[len(closes)-1]
-		closeTime := time.Date(newest.Date.Time.Year(), newest.Date.Time.Month(), newest.Date.Time.Day(), 16, 0, 0, 0, newYork)
-		price = &Price{Last: newest.Close, Time: closeTime.UTC()}
-		cutoff = newest.Date.Time
-	default:
-		return nil
+// latestPrice is the header price, like the Dime app: during the regular session (09:30–16:00 New
+// York) the newest SIP minute bar; from the close until the next open the official close of the
+// newest session, with the newest pre-market or after-hours trade in Extended. Without a bar (Alpaca
+// down or no trade in 7 days) the newest stored close. PreviousClose is the close before the header's
+// day, so the 1D change covers that one session. Nil when there is no price data at all.
+func latestPrice(latest *minuteBar, closes []queries.DailyClosesSinceRow, now time.Time) *Price {
+	if latest == nil || !latest.found {
+		if len(closes) == 0 {
+			return nil
+		}
+		return closePrice(closes, len(closes)-1)
 	}
-	if previous, found := closeBefore(closes, cutoff); found {
+	bar := latest.bar
+	day := civilDate(bar.Time)
+	opening := regularOpening(bar.Time)
+	// shortcut: a half day (close at 13:00) reads as open until 16:00, so its after-hours trades lead the header until then; use the Alpaca calendar if that matters.
+	closing := opening.Add(regularMinutes * time.Minute)
+	switch {
+	case bar.Time.Before(opening):
+		if index := closeIndexBefore(closes, day); index >= 0 {
+			return closePrice(closes, index).withExtended(SessionPreMarket, bar)
+		}
+	case !now.Add(-sipDelay).Before(closing): // the session is over, also for SIP data 15 minutes late
+		if index := closeIndexBefore(closes, day.AddDate(0, 0, 1)); index >= 0 && closes[index].Date.Time.Equal(day) {
+			price := closePrice(closes, index)
+			if !bar.Time.Before(closing) {
+				price = price.withExtended(SessionAfterHours, bar)
+			}
+			return price
+		}
+	}
+	// The regular session, or no stored close to anchor the header: the bar is the price.
+	price := &Price{Last: bar.Close, Time: bar.Time.UTC()}
+	if previous, found := closeBefore(closes, day); found {
 		price.PreviousClose = &previous
 	}
 	return price
+}
+
+// closePrice is the official close at index as a header price, at 16:00 New York of its day.
+func closePrice(closes []queries.DailyClosesSinceRow, index int) *Price {
+	date := closes[index].Date.Time
+	price := &Price{Last: closes[index].Close, Time: time.Date(date.Year(), date.Month(), date.Day(), 16, 0, 0, 0, newYork).UTC()}
+	if index > 0 {
+		previous := closes[index-1].Close
+		price.PreviousClose = &previous
+	}
+	return price
+}
+
+func (price *Price) withExtended(session string, bar provider.Bar) *Price {
+	if price.Last != 0 {
+		price.Extended = &Extended{Session: session, Last: bar.Close, Time: bar.Time.UTC(),
+			Change: round(bar.Close-price.Last, 4), ChangePercent: round((bar.Close-price.Last)/price.Last*100, 2)}
+	}
+	return price
+}
+
+// newestTime is when the shown data was last traded: the extended trade when there is one.
+func (price *Price) newestTime() *time.Time {
+	if price.Extended != nil {
+		return &price.Extended.Time
+	}
+	return &price.Time
 }
 
 // closesSince is the window Details and Quotes read: enough for 1Y plus two weeks of holidays.

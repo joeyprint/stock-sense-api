@@ -23,12 +23,26 @@ func civilDate(t time.Time) time.Time {
 
 // closeBefore returns the newest close dated before cutoff; closes are sorted by date.
 func closeBefore(closes []queries.DailyClosesSinceRow, cutoff time.Time) (float64, bool) {
-	for index := len(closes) - 1; index >= 0; index-- {
-		if closes[index].Date.Time.Before(cutoff) {
-			return closes[index].Close, true
-		}
+	if index := closeIndexBefore(closes, cutoff); index >= 0 {
+		return closes[index].Close, true
 	}
 	return 0, false
+}
+
+// regularOpening is 09:30 New York on the day of t.
+func regularOpening(t time.Time) time.Time {
+	local := t.In(newYork)
+	return time.Date(local.Year(), local.Month(), local.Day(), 9, 30, 0, 0, newYork)
+}
+
+// closeIndexBefore is the index of the newest close dated before cutoff, -1 when there is none.
+func closeIndexBefore(closes []queries.DailyClosesSinceRow, cutoff time.Time) int {
+	for index := len(closes) - 1; index >= 0; index-- {
+		if closes[index].Date.Time.Before(cutoff) {
+			return index
+		}
+	}
+	return -1
 }
 
 // beforeOvernight moves an end that falls in overnight trading (20:00–04:00 New York) back to the

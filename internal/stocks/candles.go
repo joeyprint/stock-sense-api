@@ -68,7 +68,7 @@ func (service *Service) intradayCandles(ctx context.Context, symbol, rangeName s
 	switch {
 	case rangeName == "1D":
 		intervalMinutes = 5
-		// 5 days back covers a weekend plus a holiday; latestSessionDay keeps the newest day.
+		// 5 days back covers a weekend plus a holiday; latestSessionDay keeps the day to show.
 		bars, fetchErr = service.minuteBars.IntradayBars(ctx, symbol, "5Min", end.AddDate(0, 0, -5), end)
 		bars = latestSessionDay(bars)
 	case latestErr != nil:
@@ -108,10 +108,18 @@ func (service *Service) dailyCandles(ctx context.Context, store *queries.Queries
 	if err != nil {
 		return Candles{}, nil, err
 	}
-	// Same session date as the details page: the latest minute bar, else the newest stored day.
+	// Same session date as the details page: the latest minute bar's day (the stored day before it
+	// while that bar is pre-market), else the newest stored day.
 	sessionDate := civilDate(now)
 	if latest != nil && latest.found {
 		sessionDate = civilDate(latest.bar.Time)
+		if latest.bar.Time.Before(regularOpening(latest.bar.Time)) {
+			for _, bar := range stored {
+				if bar.Date.Time.Before(civilDate(latest.bar.Time)) {
+					sessionDate = bar.Date.Time
+				}
+			}
+		}
 	} else if len(stored) > 0 {
 		sessionDate = stored[len(stored)-1].Date.Time
 	}
@@ -155,20 +163,28 @@ func latestHour(bars []provider.Bar) []provider.Bar {
 }
 
 // latestSessionDay keeps the bars between 04:00 and 20:00 New York (pre-market, regular, after-hours)
-// of the newest day that has any (1D). Overnight bars are dropped, so after 20:00 and over weekends
-// and holidays the chart shows the last full day. bars must be sorted oldest first.
+// of the newest day whose regular session has started (1D), the day the header price belongs to: in
+// pre-market the chart still shows the day before. Overnight bars are dropped, so after 20:00 and over
+// weekends and holidays the chart shows the last full day. Without any regular bar (a listing not yet
+// open) the newest day with bars. bars must be sorted oldest first.
 func latestSessionDay(bars []provider.Bar) []provider.Bar {
-	var day []provider.Bar
-	var dayDate time.Time
+	var shown, newest time.Time
 	for _, bar := range bars {
-		local := bar.Time.In(newYork)
-		if local.Hour() < 4 || local.Hour() >= 20 {
-			continue
+		if local := bar.Time.In(newYork); local.Hour() >= 4 && local.Hour() < 20 {
+			newest = civilDate(bar.Time)
+			if !bar.Time.Before(regularOpening(bar.Time)) && local.Hour() < 16 {
+				shown = newest
+			}
 		}
-		if date := civilDate(local); !date.Equal(dayDate) {
-			day, dayDate = nil, date
+	}
+	if shown.IsZero() {
+		shown = newest
+	}
+	var day []provider.Bar
+	for _, bar := range bars {
+		if local := bar.Time.In(newYork); local.Hour() >= 4 && local.Hour() < 20 && civilDate(bar.Time).Equal(shown) {
+			day = append(day, bar)
 		}
-		day = append(day, bar)
 	}
 	return day
 }
