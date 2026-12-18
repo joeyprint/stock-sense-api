@@ -96,7 +96,7 @@ The watchlist and its order SHALL live in Postgres, so they are the same after t
 - **THEN** the job result counts it and the log names it, and the next run asks again
 
 ### Requirement: Quote per item
-Each active item SHALL carry `quote: { last, time, previousClose, changePercent, sparkline, sparklineDay }`. `last`, `time`, `previousClose` and `changePercent` SHALL equal the details route's latest price and 1D change; `sparkline` is the stored daily closes from the 1M reference day onward, oldest first; `sparklineDay` is as the "Day line per item" requirement says. `quote` SHALL be `null` for an inactive stock and for a stock with no minute bar and no stored daily bars.
+Each active item SHALL carry `quote: { last, time, previousClose, changePercent, extended, sparkline }`. `last`, `time`, `previousClose`, `changePercent` and `extended` SHALL equal the details route's price and 1D change; `sparkline` is the stored daily closes from the 1M reference day onward, oldest first. `quote` SHALL be `null` for an inactive stock and for a stock with no minute bar and no stored daily bars.
 
 #### Scenario: Same numbers as details
 - **WHEN** NVDA's newest minute bar closes at 124.45 and the details page shows a 1D change of -0.89%
@@ -109,6 +109,10 @@ Each active item SHALL carry `quote: { last, time, previousClose, changePercent,
 #### Scenario: No data yet
 - **WHEN** a stock was added while Alpaca was down and has no stored bars and no minute bar
 - **THEN** its `quote` is `null`
+
+#### Scenario: After the close
+- **WHEN** a page loads at 18:00 New York time and NVDA traded after-hours
+- **THEN** NVDA's `quote.last` is the official close and `quote.extended` is `AFTER_HOURS`, as on the details page
 
 ### Requirement: Paginate the watchlist
 `GET /api/v1/watchlist` SHALL take optional query `page` (integer from 1, default 1) and `pageSize` (integer 1–50, default 10) and fetch quotes only for the items on that page. A bad value SHALL answer 400 `INVALID_PARAMETER` with the same details as search (`NOT_A_NUMBER`, `OUT_OF_RANGE`).
@@ -126,7 +130,7 @@ Each active item SHALL carry `quote: { last, time, previousClose, changePercent,
 - **THEN** the API responds 400 `INVALID_PARAMETER` with detail `pageSize` `OUT_OF_RANGE` or `page` `NOT_A_NUMBER`
 
 ### Requirement: Quote freshness and source
-Before computing quotes, the stored daily bars of those stocks SHALL be topped up with one multi-symbol Alpaca request, at most once a minute. List responses SHALL carry one `source: { provider: "alpaca", asOfTime, delayed }` in `data`: `asOfTime` is the newest quote `time`; `delayed` is true when any quote's minute bar is at most 20 minutes old or an Alpaca call failed.
+Before computing quotes, the stored daily bars of those stocks SHALL be topped up with one multi-symbol Alpaca request, at most once a minute. List responses SHALL carry one `source: { provider: "alpaca", asOfTime, delayed }` in `data`: `asOfTime` is the newest trade time shown in any quote (its `extended.time` when present, else its `time`); `delayed` is true when any quote's minute bar is at most 20 minutes old or an Alpaca call failed.
 
 #### Scenario: Market open
 - **WHEN** a page loads while NVDA traded 15 minutes ago

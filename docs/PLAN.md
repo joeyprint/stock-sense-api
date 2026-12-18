@@ -5,7 +5,7 @@ Order: Backend B0–B6, then Frontend F0–F4, then B7 (deploy to production), w
 Sizes: S = 0.5–1 day, M = 2–3 days, L = 4–5 days.
 
 ### Where things stand (15 Dec 2026)
-Phase 1 is closed: backend B0–B7 and frontend F0–F4 are done, and the API and the web app are in production (API v0.1.0, now v0.1.1). Work continues in Phase 2 (`docs/PLAN-PHASE2.md`). Live checks below still run when their window comes.
+Phase 1 is closed: backend B0–B7 and frontend F0–F4 are done, and the API and the web app are in production (API v0.1.0, now v0.2.0). Work continues in Phase 2 (`docs/PLAN-PHASE2.md`). Live checks below still run when their window comes.
 
 Locally nothing runs the daily jobs, so run `go run ./cmd/worker daily` by hand before a work session (about 25 s).
 
